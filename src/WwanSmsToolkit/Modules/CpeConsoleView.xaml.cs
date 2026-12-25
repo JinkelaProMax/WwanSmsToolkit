@@ -1,0 +1,545 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using WwanSmsToolkit.Extensibility;
+using WwanSmsToolkit.Interop;
+
+namespace WwanSmsToolkit.Modules;
+
+public partial class CpeConsoleView : UserControl
+{
+    private record SignalSample(DateTime Time, int? Rsrp, double? Sinr);
+
+    private readonly IWwanHostContext _host;
+    private readonly QmiClient _qmi;
+    private readonly DispatcherTimer _timer = new();
+
+    // 实时波形采样缓冲（最近 60 个点）
+    private readonly List<SignalSample> _samples = new();
+    private int _hoverIndex = -1;
+    private string _lastBandKey = string.Empty;
+    private QmiGnssFix? _lastGnssFix;
+    private bool _gnssRunning;
+
+    public CpeConsoleView(IWwanHostContext host, QmiClient qmi)
+    {
+        _host = host;
+        _qmi = qmi;
+        InitializeComponent();
+
+        _qmi.GnssUpdated += fix => Dispatcher.BeginInvoke(() => UpdateGnssUi(fix));
+
+        _timer.Interval = TimeSpan.FromSeconds(5);
+        _timer.Tick += async (_, _) =>
+        {
+            if (IsVisible && _host.Settings.IsCpeConsoleUnlocked && ChkAutoRefresh.IsChecked == true)
+                await RefreshRfAsync();
+        };
+
+        LoadForwardSettings();
+        RefreshUnlockStateAndData();
+    }
+
+    public void RefreshUnlockStateAndData()
+    {
+        var s = _host.Settings;
+        TxtProbe1State.Text = (s.ProbeCapabilityPassed ? "✔" : "○") + " 探针 1：检测高通 QMI-over-MBIM 服务" + (s.ProbeCapabilityPassed ? "（已通过）" : "（未通过）");
+        TxtProbe2State.Text = (s.ProbeQmiHandshakePassed ? "✔" : "○") + " 探针 2：QMI 5G 通道只读握手测试" + (s.ProbeQmiHandshakePassed ? "（已通过）" : "（未通过）");
+
+        if (s.IsCpeConsoleUnlocked)
+        {
+            LockedPanel.Visibility = Visibility.Collapsed;
+            UnlockedPanel.Visibility = Visibility.Visible;
+            if (ChkAutoRefresh.IsChecked == true) _timer.Start();
+            _ = RefreshRfAsync();
+            _ = RefreshHardwareHealthAsync();
+        }
+        else
+        {
+            LockedPanel.Visibility = Visibility.Visible;
+            UnlockedPanel.Visibility = Visibility.Collapsed;
+            _timer.Stop();
+        }
+    }
+
+    public void StopAutoRefresh()
+    {
+        _timer.Stop();
+        if (_gnssRunning)
+        {
+            _gnssRunning = false;
+            _ = _qmi.StopGnssAsync();
+        }
+    }
+
+    private async void BtnRunProbesNow_Click(object sender, RoutedEventArgs e)
+    {
+        BtnRunProbesNow.IsEnabled = false;
+        TxtProbeHint.Text = "正在执行两项只读探针检测...";
+        try
+        {
+            var (qmiFound, _) = _host.WwanService.RunCapabilityProbe();
+            var (handshakeOk, _) = await _host.WwanService.TestQmiHandshakeAsync();
+
+            var updated = _host.Settings.Clone();
+            if (qmiFound) updated.ProbeCapabilityPassed = true;
+            if (handshakeOk) updated.ProbeQmiHandshakePassed = true;
+            _host.SettingsService.Save(updated);
+
+            RefreshUnlockStateAndData();
+            if (!updated.IsCpeConsoleUnlocked)
+                TxtProbeHint.Text = "未完全通过检测（当前设备可能未开放高通 QMI 通道或未连接 WWAN 网卡）。";
+        }
+        finally
+        {
+            BtnRunProbesNow.IsEnabled = true;
+        }
+    }
+
+    private async void BtnRefreshNow_Click(object sender, RoutedEventArgs e)
+    {
+        await RefreshRfAsync();
+        await RefreshHardwareHealthAsync();
+    }
+
+    private void ChkAutoRefresh_Changed(object sender, RoutedEventArgs e)
+    {
+        if (ChkAutoRefresh.IsChecked == true && _host.Settings.IsCpeConsoleUnlocked)
+            _timer.Start();
+        else
+            _timer.Stop();
+    }
+
+    private async Task RefreshRfAsync()
+    {
+        var snap = await _qmi.QueryFullSnapshotAsync();
+        if (snap == null) return;
+
+        if (snap.HasNr || snap.HasLte)
+            _host.WwanService.ApplyQmiSnapshotToStatus(snap);
+
+        TxtNrBand.Text = snap.HasNr
+            ? (string.IsNullOrEmpty(snap.NrBandwidth) ? snap.NrBand : $"{snap.NrBand}  ({snap.NrBandwidth})")
+            : "-";
+        TxtNrArfcn.Text = snap.HasNr && snap.NrArfcn > 0 ? snap.NrArfcn.ToString() : "-";
+        TxtNrRsrp.Text = snap.NrRsrpDbm.HasValue ? $"{snap.NrRsrpDbm.Value} dBm" : "-";
+        TxtNrSinr.Text = snap.NrSinrDb.HasValue ? $"{snap.NrSinrDb.Value:0.#} dB" : "-";
+        TxtNrRsrq.Text = snap.NrRsrqDb.HasValue ? $"{snap.NrRsrqDb.Value:0.#} dB" : "-";
+
+        TxtLteBand.Text = snap.HasLte
+            ? (string.IsNullOrEmpty(snap.LteBandwidth) ? snap.LteBand : $"{snap.LteBand}  ({snap.LteBandwidth})")
+            : "-";
+        TxtLteEarfcn.Text = snap.HasLte && snap.LteEarfcn > 0 ? snap.LteEarfcn.ToString() : "-";
+        TxtLteRsrp.Text = snap.LteRsrpDbm.HasValue
+            ? $"{snap.LteRsrpDbm.Value} dBm / {(snap.LteRsrqDb.HasValue ? $"{snap.LteRsrqDb.Value} dB" : "-")}"
+            : "-";
+        TxtLteSnr.Text = snap.LteSnrDb.HasValue
+            ? $"{snap.LteSnrDb.Value:0.#} dB / {(snap.LteRssiDbm.HasValue ? $"{snap.LteRssiDbm.Value} dBm" : "-")}"
+            : "-";
+        TxtCellIds.Text = $"PCI={snap.ServingPci?.ToString() ?? "-"}, TAC={snap.ServingTac?.ToString() ?? "-"}, CellID={snap.ServingCellId?.ToString() ?? "-"}";
+
+        TxtApn.Text = snap.Apn;
+        TxtRates.Text = (snap.MaxRxMbps.HasValue || snap.MaxTxMbps.HasValue)
+            ? $"下行 {snap.MaxRxMbps?.ToString("0.#") ?? "-"} Mbps / 上行 {snap.MaxTxMbps?.ToString("0.#") ?? "-"} Mbps"
+            : "-";
+        TxtIpMtu.Text = $"{snap.IpAddress} / MTU {snap.Mtu?.ToString() ?? "-"}";
+        TxtQci.Text = snap.Qci.HasValue ? $"QCI {snap.Qci.Value}" : "未上报 / 随承载动态分配";
+
+        // 更新波形图采样
+        int? rsrp = snap.NrRsrpDbm ?? snap.LteRsrpDbm;
+        double? sinr = snap.NrSinrDb ?? snap.LteSnrDb;
+        if (rsrp.HasValue || sinr.HasValue)
+        {
+            _samples.Add(new SignalSample(DateTime.Now, rsrp, sinr));
+            if (_samples.Count > 60) _samples.RemoveAt(0);
+        }
+        RedrawSignalChart();
+
+        // 记录基站/频段切换日志
+        string bandKey = $"{_host.WwanService.Status.DataClass}|{snap.NrBand}|{snap.LteBand}|{snap.ServingPci}";
+        if (bandKey != _lastBandKey && (snap.HasNr || snap.HasLte))
+        {
+            string info = $"[{DateTime.Now:HH:mm:ss}] {_host.WwanService.Status.DataClass} {(string.IsNullOrEmpty(snap.NrBand) ? snap.LteBand : snap.NrBand)}" +
+                          (snap.ServingPci.HasValue ? $" PCI={snap.ServingPci}" : "") +
+                          (rsrp.HasValue ? $" ({rsrp} dBm)" : "");
+            TxtHandoverLog.AppendText(info + Environment.NewLine);
+            TxtHandoverLog.ScrollToEnd();
+            _lastBandKey = bandKey;
+        }
+    }
+
+    private const double PadLeft = 38;
+    private const double PadRight = 34;
+    private const double PadTop = 10;
+    private const double PadBottom = 22;
+
+    private void SignalChartCanvas_SizeChanged(object sender, SizeChangedEventArgs e) => RedrawSignalChart();
+
+    private void SignalChartCanvas_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_samples.Count == 0) return;
+        double w = SignalChartCanvas.ActualWidth;
+        double plotW = w - PadLeft - PadRight;
+        if (plotW <= 10) return;
+
+        var pos = e.GetPosition(SignalChartCanvas);
+        double relX = Math.Clamp((pos.X - PadLeft) / plotW, 0, 1);
+        int idx = _samples.Count == 1 ? 0 : (int)Math.Round(relX * (_samples.Count - 1));
+        idx = Math.Clamp(idx, 0, _samples.Count - 1);
+
+        _hoverIndex = idx;
+        RedrawSignalChart();
+
+        var sample = _samples[idx];
+        ChartTipTime.Text = sample.Time.ToString("HH:mm:ss");
+        ChartTipRsrp.Text = sample.Rsrp.HasValue ? $"RSRP: {sample.Rsrp.Value} dBm" : "RSRP: -";
+        ChartTipSinr.Text = sample.Sinr.HasValue ? $"SINR: {sample.Sinr.Value:0.#} dB" : "SINR: -";
+        ChartTooltipBorder.Visibility = Visibility.Visible;
+
+        double snapX = PadLeft + (_samples.Count == 1 ? plotW / 2.0 : idx * (plotW / (_samples.Count - 1)));
+        double tipW = ChartTooltipBorder.ActualWidth > 0 ? ChartTooltipBorder.ActualWidth : 120;
+        double tipH = ChartTooltipBorder.ActualHeight > 0 ? ChartTooltipBorder.ActualHeight : 54;
+
+        double left = snapX + 12;
+        if (left + tipW > w - 4) left = snapX - tipW - 12;
+        double top = Math.Clamp(pos.Y - tipH / 2.0, 4, Math.Max(4, SignalChartCanvas.ActualHeight - tipH - 4));
+        ChartTooltipBorder.Margin = new Thickness(Math.Max(4, left), top, 0, 0);
+    }
+
+    private void SignalChartCanvas_MouseLeave(object sender, MouseEventArgs e)
+    {
+        _hoverIndex = -1;
+        ChartTooltipBorder.Visibility = Visibility.Collapsed;
+        RedrawSignalChart();
+    }
+
+    private void RedrawSignalChart()
+    {
+        double w = SignalChartCanvas.ActualWidth;
+        double h = SignalChartCanvas.ActualHeight;
+        double plotW = w - PadLeft - PadRight;
+        double plotH = h - PadTop - PadBottom;
+        if (plotW < 40 || plotH < 30) return;
+
+        SignalChartCanvas.Children.Clear();
+
+        var axisBrush = new SolidColorBrush(Color.FromArgb(90, 128, 128, 128));
+        var gridBrush = new SolidColorBrush(Color.FromArgb(40, 128, 128, 128));
+        var rsrpBrush = new SolidColorBrush(Color.FromRgb(0x00, 0x78, 0xD4));
+        var sinrBrush = new SolidColorBrush(Color.FromRgb(0x10, 0x7C, 0x10));
+
+        // 4 条水平网格线 + 左 Y 轴 (RSRP -60..-120 dBm) + 右 Y 轴 (SINR 30..-10 dB)
+        int[] rsrpTicks = { -60, -80, -100, -120 };
+        int[] sinrTicks = { 30, 17, 3, -10 };
+        for (int i = 0; i < 4; i++)
+        {
+            double y = PadTop + plotH * i / 3.0;
+            SignalChartCanvas.Children.Add(new Line
+            {
+                X1 = PadLeft, X2 = PadLeft + plotW, Y1 = y, Y2 = y,
+                Stroke = i == 3 ? axisBrush : gridBrush,
+                StrokeThickness = 1,
+                StrokeDashArray = i == 3 ? null : new DoubleCollection { 3, 3 }
+            });
+
+            var leftLbl = new TextBlock { Text = rsrpTicks[i].ToString(), FontSize = 10, Foreground = rsrpBrush, Opacity = 0.85 };
+            Canvas.SetLeft(leftLbl, 2);
+            Canvas.SetTop(leftLbl, y - 7);
+            SignalChartCanvas.Children.Add(leftLbl);
+
+            var rightLbl = new TextBlock { Text = sinrTicks[i].ToString(), FontSize = 10, Foreground = sinrBrush, Opacity = 0.85 };
+            Canvas.SetLeft(rightLbl, PadLeft + plotW + 5);
+            Canvas.SetTop(rightLbl, y - 7);
+            SignalChartCanvas.Children.Add(rightLbl);
+        }
+
+        // 左右纵轴竖线
+        SignalChartCanvas.Children.Add(new Line { X1 = PadLeft, X2 = PadLeft, Y1 = PadTop, Y2 = PadTop + plotH, Stroke = axisBrush, StrokeThickness = 1 });
+        SignalChartCanvas.Children.Add(new Line { X1 = PadLeft + plotW, X2 = PadLeft + plotW, Y1 = PadTop, Y2 = PadTop + plotH, Stroke = axisBrush, StrokeThickness = 1 });
+
+        if (_samples.Count == 0) return;
+
+        double GetX(int i) => PadLeft + (_samples.Count == 1 ? plotW / 2.0 : i * (plotW / (_samples.Count - 1)));
+        double GetRsrpY(int v) => PadTop + plotH * (1.0 - Math.Clamp((v + 120.0) / 60.0, 0, 1));
+        double GetSinrY(double v) => PadTop + plotH * (1.0 - Math.Clamp((v + 10.0) / 40.0, 0, 1));
+
+        // 横坐标时间刻度（起点 / 中点 / 最新）
+        int[] xIndices = _samples.Count >= 3
+            ? new[] { 0, _samples.Count / 2, _samples.Count - 1 }
+            : (_samples.Count == 2 ? new[] { 0, 1 } : new[] { 0 });
+
+        foreach (int xi in xIndices)
+        {
+            double x = GetX(xi);
+            var tLbl = new TextBlock { Text = _samples[xi].Time.ToString("HH:mm:ss"), FontSize = 10, Opacity = 0.65, FontFamily = new FontFamily("Consolas") };
+            Canvas.SetLeft(tLbl, Math.Clamp(x - 24, PadLeft, PadLeft + plotW - 48));
+            Canvas.SetTop(tLbl, PadTop + plotH + 4);
+            SignalChartCanvas.Children.Add(tLbl);
+        }
+
+        // 绘制 RSRP 折线
+        var rsrpPts = new PointCollection();
+        var sinrPts = new PointCollection();
+        for (int i = 0; i < _samples.Count; i++)
+        {
+            double x = GetX(i);
+            if (_samples[i].Rsrp.HasValue)
+                rsrpPts.Add(new Point(x, GetRsrpY(_samples[i].Rsrp!.Value)));
+            if (_samples[i].Sinr.HasValue)
+                sinrPts.Add(new Point(x, GetSinrY(_samples[i].Sinr!.Value)));
+        }
+
+        if (rsrpPts.Count >= 2)
+            SignalChartCanvas.Children.Add(new Polyline { Points = rsrpPts, Stroke = rsrpBrush, StrokeThickness = 2 });
+        if (sinrPts.Count >= 2)
+            SignalChartCanvas.Children.Add(new Polyline { Points = sinrPts, Stroke = sinrBrush, StrokeThickness = 2 });
+
+        // 鼠标悬停吸附准星与高亮点
+        if (_hoverIndex >= 0 && _hoverIndex < _samples.Count)
+        {
+            double hx = GetX(_hoverIndex);
+            SignalChartCanvas.Children.Add(new Line
+            {
+                X1 = hx, X2 = hx, Y1 = PadTop, Y2 = PadTop + plotH,
+                Stroke = new SolidColorBrush(Color.FromArgb(140, 128, 128, 128)),
+                StrokeThickness = 1,
+                StrokeDashArray = new DoubleCollection { 2, 2 }
+            });
+
+            var s = _samples[_hoverIndex];
+            if (s.Rsrp.HasValue)
+            {
+                var dot = new Ellipse { Width = 7, Height = 7, Fill = rsrpBrush, Stroke = Brushes.White, StrokeThickness = 1.5 };
+                Canvas.SetLeft(dot, hx - 3.5);
+                Canvas.SetTop(dot, GetRsrpY(s.Rsrp.Value) - 3.5);
+                SignalChartCanvas.Children.Add(dot);
+            }
+            if (s.Sinr.HasValue)
+            {
+                var dot = new Ellipse { Width = 7, Height = 7, Fill = sinrBrush, Stroke = Brushes.White, StrokeThickness = 1.5 };
+                Canvas.SetLeft(dot, hx - 3.5);
+                Canvas.SetTop(dot, GetSinrY(s.Sinr.Value) - 3.5);
+                SignalChartCanvas.Children.Add(dot);
+            }
+        }
+    }
+
+    // ================= GNSS 卫星定位 =================
+
+    private async void BtnStartGnss_Click(object sender, RoutedEventArgs e)
+    {
+        BtnStartGnss.IsEnabled = false;
+        var (ok, msg) = await _qmi.StartGnssAsync();
+        TxtGnssStatus.Text = msg;
+        _gnssRunning = ok;
+        BtnStartGnss.IsEnabled = !ok;
+        BtnStopGnss.IsEnabled = ok;
+    }
+
+    private async void BtnStopGnss_Click(object sender, RoutedEventArgs e)
+    {
+        BtnStopGnss.IsEnabled = false;
+        _gnssRunning = false;
+        await _qmi.StopGnssAsync();
+        BtnStartGnss.IsEnabled = true;
+    }
+
+    private void UpdateGnssUi(QmiGnssFix fix)
+    {
+        _lastGnssFix = fix;
+        TxtGnssStatus.Text = fix.SessionStatus;
+        TxtGnssSats.Text = $"{fix.SatellitesInView} 颗可见 / {fix.SatellitesUsed} 颗参与定位";
+        TxtGnssConstellations.Text = fix.Constellations;
+        TxtGnssLatLon.Text = (fix.Latitude.HasValue && fix.Longitude.HasValue)
+            ? $"{fix.Latitude.Value:F6}, {fix.Longitude.Value:F6}"
+            : "-";
+        TxtGnssAlt.Text = fix.AltitudeMeters.HasValue ? $"{fix.AltitudeMeters.Value:0.0} m" : "-";
+        TxtGnssSpeed.Text = fix.SpeedKmh.HasValue ? $"{fix.SpeedKmh.Value:0.0} km/h" : "-";
+        TxtGnssAcc.Text = fix.AccuracyMeters.HasValue ? $"±{fix.AccuracyMeters.Value:0.0} m" : "-";
+        TxtGnssTime.Text = fix.Timestamp.ToString("HH:mm:ss");
+    }
+
+    private void BtnCopyGnss_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lastGnssFix?.Latitude != null && _lastGnssFix?.Longitude != null)
+            Clipboard.SetText($"{_lastGnssFix.Latitude.Value:F6}, {_lastGnssFix.Longitude.Value:F6}");
+    }
+
+    private void BtnOpenMap_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lastGnssFix?.Latitude != null && _lastGnssFix?.Longitude != null)
+        {
+            string url = $"https://www.openstreetmap.org/?mlat={_lastGnssFix.Latitude.Value:F6}&mlon={_lastGnssFix.Longitude.Value:F6}#map=16/{_lastGnssFix.Latitude.Value:F6}/{_lastGnssFix.Longitude.Value:F6}";
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+    }
+
+    // ================= SIM / eSIM + SAR / 温度 + 语音检测 =================
+
+    private async void BtnRefreshHw_Click(object sender, RoutedEventArgs e) => await RefreshHardwareHealthAsync();
+
+    private async Task RefreshHardwareHealthAsync()
+    {
+        var hw = await _qmi.QueryHardwareHealthAsync();
+        TxtSarState.Text = hw.SarState;
+        TxtTxPower.Text = hw.TxPowerDbm.HasValue ? $"{hw.TxPowerDbm.Value:0.0} dBm" : "空闲 / 未发射";
+        TxtModemTemps.Text = hw.Temperatures;
+        SimSlotsGrid.ItemsSource = hw.Slots;
+    }
+
+    private async void BtnSwitchSlot1_Click(object sender, RoutedEventArgs e) => await SwitchSlotWithConfirmAsync(1);
+    private async void BtnSwitchSlot2_Click(object sender, RoutedEventArgs e) => await SwitchSlotWithConfirmAsync(2);
+
+    private async Task SwitchSlotWithConfirmAsync(int slot)
+    {
+        if (MessageBox.Show($"确定要切换至卡槽 {slot} 吗？切换过程中移动网络会短暂断开并重新注册。",
+            "切换 SIM / eSIM 卡槽", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        TxtSlotHint.Text = $"正在切换至卡槽 {slot}...";
+        var (_, msg) = await _qmi.SwitchSimSlotAsync(slot);
+        TxtSlotHint.Text = msg;
+        await Task.Delay(2000);
+        await RefreshHardwareHealthAsync();
+    }
+
+    private async void BtnProbeFcc_Click(object sender, RoutedEventArgs e)
+    {
+        TxtFccResult.Text = "正在通过 QMI DMS 检测 FCC 锁与匹配 WWAN 硬件特征库...";
+        TxtFccResult.Text = await _qmi.ProbeFccLockAndWhitelistAsync();
+    }
+
+    private async void BtnProbeCarrierLock_Click(object sender, RoutedEventArgs e)
+    {
+        TxtCarrierLockResult.Text = "正在通过 QMI UIM 检测 SIM 运营商网络锁状态...";
+        TxtCarrierLockResult.Text = await _qmi.ProbeCarrierSimLockAsync();
+    }
+
+    private async void BtnProbeVoice_Click(object sender, RoutedEventArgs e)
+    {
+        TxtVoiceResult.Text = "正在检测基带 QMI VOICE (0x09) 语音服务...";
+        TxtVoiceResult.Text = await _qmi.ProbeVoiceCapabilityAsync();
+    }
+
+    private async void BtnDialCall_Click(object sender, RoutedEventArgs e)
+    {
+        string num = TxtDialNumber.Text.Trim();
+        if (string.IsNullOrEmpty(num))
+        {
+            TxtVoiceResult.Text = "请先输入要拨打的测试号码。";
+            return;
+        }
+        TxtVoiceResult.Text = $"正在向 {num} 发起 QMI 语音拨号...";
+        var (_, msg) = await _qmi.DialVoiceCallAsync(num);
+        TxtVoiceResult.Text = msg;
+    }
+
+    private async void BtnAnswerCall_Click(object sender, RoutedEventArgs e)
+    {
+        var (_, msg) = await _qmi.AnswerVoiceCallAsync();
+        TxtVoiceResult.Text = msg;
+    }
+
+    private async void BtnEndCall_Click(object sender, RoutedEventArgs e)
+    {
+        var (_, msg) = await _qmi.EndVoiceCallAsync();
+        TxtVoiceResult.Text = msg;
+    }
+
+    private async void BtnCallState_Click(object sender, RoutedEventArgs e)
+    {
+        TxtVoiceResult.Text = await _qmi.QueryVoiceCallStateAsync();
+    }
+
+    // ================= 制式与频段锁定 =================
+
+    private async void BtnApplyLock_Click(object sender, RoutedEventArgs e)
+    {
+        var rat = RbRat5G.IsChecked == true ? PreferredRatMode.Nr5GOnly
+                : RbRat4G.IsChecked == true ? PreferredRatMode.Lte4GOnly
+                : PreferredRatMode.Auto5G4G;
+
+        var nrBands = NrBandsPanel.Children.OfType<CheckBox>()
+            .Where(c => c.IsChecked == true && int.TryParse(c.Tag?.ToString(), out _))
+            .Select(c => int.Parse(c.Tag.ToString()!)).ToList();
+
+        var lteBands = LteBandsPanel.Children.OfType<CheckBox>()
+            .Where(c => c.IsChecked == true && int.TryParse(c.Tag?.ToString(), out _))
+            .Select(c => int.Parse(c.Tag.ToString()!)).ToList();
+
+        BtnApplyLock.IsEnabled = false;
+        TxtLockStatus.Text = "正在向基带下发 QMI 制式/频段偏好...";
+        try
+        {
+            var (ok, msg) = await _qmi.SetSelectionPreferenceAsync(rat, lteBands, nrBands, resetAllBands: false);
+            TxtLockStatus.Text = msg;
+            if (ok) await Task.Delay(1500);
+            await RefreshRfAsync();
+        }
+        finally
+        {
+            BtnApplyLock.IsEnabled = true;
+        }
+    }
+
+    private async void BtnResetBands_Click(object sender, RoutedEventArgs e)
+    {
+        RbRatAuto.IsChecked = true;
+        foreach (var cb in NrBandsPanel.Children.OfType<CheckBox>()) cb.IsChecked = false;
+        foreach (var cb in LteBandsPanel.Children.OfType<CheckBox>()) cb.IsChecked = false;
+
+        BtnResetBands.IsEnabled = false;
+        TxtLockStatus.Text = "正在恢复全频段默认配置...";
+        try
+        {
+            var (_, msg) = await _qmi.SetSelectionPreferenceAsync(PreferredRatMode.Auto5G4G, null, null, resetAllBands: true);
+            TxtLockStatus.Text = msg;
+            await Task.Delay(1500);
+            await RefreshRfAsync();
+        }
+        finally
+        {
+            BtnResetBands.IsEnabled = true;
+        }
+    }
+
+    // ================= 短信自动转发 =================
+
+    private void LoadForwardSettings()
+    {
+        ChkForwardEnable.IsChecked = _host.Settings.EnableSmsForwarding;
+        TxtWebhookUrl.Text = _host.Settings.SmsForwardWebhookUrl;
+        TxtForwardKeywords.Text = _host.Settings.SmsForwardKeywordFilter;
+    }
+
+    private void BtnSaveForward_Click(object sender, RoutedEventArgs e)
+    {
+        var s = _host.Settings.Clone();
+        s.EnableSmsForwarding = ChkForwardEnable.IsChecked == true;
+        s.SmsForwardWebhookUrl = TxtWebhookUrl.Text.Trim();
+        s.SmsForwardKeywordFilter = TxtForwardKeywords.Text.Trim();
+        _host.SettingsService.Save(s);
+        TxtForwardStatus.Text = "转发配置已保存。";
+    }
+
+    private async void BtnTestForward_Click(object sender, RoutedEventArgs e)
+    {
+        string url = TxtWebhookUrl.Text.Trim();
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            TxtForwardStatus.Text = "请先填写 Webhook 地址。";
+            return;
+        }
+        TxtForwardStatus.Text = "正在发送测试转发...";
+        var mod = ((App)Application.Current).Modules.Modules.OfType<CpeConsoleModule>().FirstOrDefault();
+        if (mod != null)
+        {
+            var (_, msg) = await mod.ForwardSmsAsync(url, "10086", "这是一条来自 WWAN SMS Toolkit 5G CPE 模块的测试转发短信。", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            TxtForwardStatus.Text = msg;
+        }
+    }
+}

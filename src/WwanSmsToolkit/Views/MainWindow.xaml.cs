@@ -1,0 +1,630 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using WwanSmsToolkit.Extensibility;
+using WwanSmsToolkit.Interop;
+using WwanSmsToolkit.Models;
+using WwanSmsToolkit.Modules;
+using WwanSmsToolkit.Services;
+
+namespace WwanSmsToolkit.Views;
+
+public partial class MainWindow : Window
+{
+    private readonly App _app;
+    private readonly DispatcherTimer _pollingTimer = new();
+    private readonly DispatcherTimer _rfRefreshTimer = new();
+    private readonly Dictionary<string, UIElement> _moduleViewCache = new();
+    private SmsFolder _currentFolder = SmsFolder.Inbox;
+    private string? _lastExtractedCode;
+    private bool _forceExit;
+
+    public MainWindow(App app)
+    {
+        _app = app;
+        InitializeComponent();
+
+        ApplyVisualSettings();
+        InitializeTray();
+        MountExtensionModules();
+
+        _app.LogService.LogAdded += OnLogAdded;
+        _app.DataStore.DataChanged += () => Dispatcher.Invoke(RefreshMessagesAndCounts);
+        _app.WwanService.StatusUpdated += () => Dispatcher.Invoke(RefreshDeviceUi);
+        _app.WwanService.NewSmsReceived += OnNewSmsReceived;
+        _app.SettingsService.SettingsChanged += _ => Dispatcher.Invoke(ApplyVisualSettings);
+
+        _pollingTimer.Tick += (_, _) =>
+        {
+            if (_app.WwanService.Status.IsConnected)
+                _app.WwanService.SynchronizeSms(MBN_SMS_FLAG.MBN_SMS_FLAG_NEW);
+        };
+
+        // 仅在主窗口可见时每 8 秒刷新一次 5G 射频参数，隐藏到托盘后停止轮询以省电
+        _rfRefreshTimer.Interval = TimeSpan.FromSeconds(8);
+        _rfRefreshTimer.Tick += async (_, _) =>
+        {
+            if (IsVisible && WindowState != WindowState.Minimized && _app.WwanService.Status.IsConnected)
+            {
+                _app.WwanService.RefreshDeviceStatus();
+                var cpe = _app.Modules.Modules.OfType<CpeConsoleModule>().FirstOrDefault();
+                if (cpe != null && _app.Settings.IsCpeConsoleUnlocked && _app.Settings.IsModuleEnabled(cpe.Id))
+                    await cpe.RefreshBottomBarFromQmiAsync();
+                else
+                    _app.WwanService.RequestLive5GCellInfo();
+            }
+        };
+        _rfRefreshTimer.Start();
+
+        Loaded += MainWindow_Loaded;
+    }
+
+    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        AppLogBox.Text = _app.LogService.GetFullLog();
+        DebugLogCheckBox.IsChecked = _app.Settings.EnableDebugLog;
+        FolderNavList.SelectedIndex = 0;
+
+        RefreshMessagesAndCounts();
+        RefreshContacts();
+
+        // 连接真实 WWAN 接口并同步短信
+        if (_app.WwanService.Connect())
+        {
+            _app.WwanService.SynchronizeSms(MBN_SMS_FLAG.MBN_SMS_FLAG_ALL);
+            if (_app.Settings.IsCpeConsoleUnlocked && _app.Settings.IsModuleEnabled(CpeConsoleModule.ModuleId))
+            {
+                var cpe = _app.Modules.Modules.OfType<CpeConsoleModule>().FirstOrDefault();
+                if (cpe != null) _ = cpe.RefreshBottomBarFromQmiAsync();
+            }
+        }
+        RefreshDeviceUi();
+    }
+
+    private void InitializeTray()
+    {
+        _app.TrayIcon.Initialize(this, "WWAN SMS Toolkit (ARM64)");
+        _app.TrayIcon.OpenRequested += () => Dispatcher.Invoke(RestoreFromTray);
+        _app.TrayIcon.NotificationClicked += () => Dispatcher.Invoke(RestoreFromTray);
+        _app.TrayIcon.NewSmsRequested += () => Dispatcher.Invoke(() => OpenComposeWindow());
+        _app.TrayIcon.SyncSmsRequested += () => Dispatcher.Invoke(() => _app.WwanService.SynchronizeSms());
+        _app.TrayIcon.ExitRequested += () => Dispatcher.Invoke(ForceShutdown);
+    }
+
+    private void MountExtensionModules()
+    {
+        // 移除旧的动态模块导航项（保留前 4 个固定项：状态/设备/通讯录/日志）
+        for (int i = SectionNavList.Items.Count - 1; i >= 0; i--)
+        {
+            if (SectionNavList.Items[i] is ListBoxItem li && li.Tag is string tag && tag.StartsWith("Module:"))
+                SectionNavList.Items.RemoveAt(i);
+        }
+
+        foreach (var module in _app.Modules.Modules)
+        {
+            if (!_app.Settings.IsModuleEnabled(module.Id))
+            {
+                if (_moduleViewCache.TryGetValue(module.Id, out var cached) && ModuleHostPresenter.Content == cached)
+                {
+                    ModuleHostPresenter.Content = null;
+                    if (ModuleHostView.Visibility == Visibility.Visible)
+                        FolderNavList.SelectedIndex = 0;
+                }
+                module.Shutdown();
+                continue;
+            }
+
+            var panel = new StackPanel { Orientation = Orientation.Horizontal };
+            panel.Children.Add(new TextBlock
+            {
+                FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+                Text = module.IconGlyph,
+                Margin = new Thickness(0, 0, 8, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            panel.Children.Add(new TextBlock { Text = module.DisplayName, VerticalAlignment = VerticalAlignment.Center });
+
+            SectionNavList.Items.Add(new ListBoxItem
+            {
+                Tag = $"Module:{module.Id}",
+                Padding = new Thickness(8, 6, 8, 6),
+                Content = panel,
+                ToolTip = module.Description
+            });
+        }
+    }
+
+    private void ApplyVisualSettings()
+    {
+        var s = _app.Settings;
+        WindowBackdropHelper.ApplyGlobal(s.Theme, s.Backdrop);
+        Topmost = s.AlwaysOnTop;
+        MenuAlwaysOnTop.IsChecked = s.AlwaysOnTop;
+        MountExtensionModules();
+
+        SmsDataGrid.RowHeight = s.LargeRows ? 36 : 30;
+        FontSize = s.LargeText ? 14 : 13;
+
+        _pollingTimer.Stop();
+        if (s.EnableReceivePollingTimer)
+        {
+            _pollingTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(s.ReceivePollingIntervalSeconds, 10, 3600));
+            _pollingTimer.Start();
+        }
+    }
+
+    private void OnNewSmsReceived(SmsMessageItem sms)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            RefreshMessagesAndCounts();
+            _app.NotificationService.NotifyNewSms(sms);
+        });
+    }
+
+    private void OnLogAdded(string line)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            AppLogBox.AppendText(line + Environment.NewLine);
+            AppLogBox.ScrollToEnd();
+        });
+    }
+
+    private void RefreshDeviceUi()
+    {
+        var st = _app.WwanService.Status;
+        StatusDot.Fill = st.IsConnected
+            ? new SolidColorBrush(Color.FromRgb(0x10, 0x7C, 0x10))
+            : new SolidColorBrush(Color.FromRgb(0xD1, 0x34, 0x38));
+        StatusConnectionText.Text = st.IsConnected ? "已连接" : "离线模式";
+        StatusDeviceText.Text = $"设备: {st.Model}";
+        StatusOperatorText.Text = $"运营商: {st.ProviderName}";
+        StatusDataClassText.Text = st.DataClass;
+        StatusRfDetailsText.Text = st.StatusBarRfDetails;
+        StatusRfDetailsText.Visibility = string.IsNullOrEmpty(st.StatusBarRfDetails) ? Visibility.Collapsed : Visibility.Visible;
+        StatusSignalIcon.Visibility = _app.Settings.ShowSignalStrength ? Visibility.Visible : Visibility.Collapsed;
+        StatusSignalIcon.Text = st.SignalBarsText;
+        StatusSignalText.Text = _app.Settings.ShowSignalStrength
+            ? $"{st.SignalStrengthPercent}%"
+            : "";
+
+        string rfBrief = string.IsNullOrEmpty(st.StatusBarRfDetails) ? "" : $" | {st.StatusBarRfDetails}";
+        _app.TrayIcon.UpdateTooltip($"WWAN SMS Toolkit - {st.ProviderName} ({st.DataClass}{rfBrief} {st.SignalStrengthPercent}%)");
+
+        StatusDataGrid.ItemsSource = _app.WwanService.GetStatusRows();
+        DeviceLogBox.Text = _app.WwanService.DetailedDeviceLog;
+    }
+
+    private void RefreshMessagesAndCounts()
+    {
+        var all = _app.DataStore.Messages;
+        InboxCountText.Text = all.Count(m => m.Folder == SmsFolder.Inbox).ToString();
+        SentCountText.Text = all.Count(m => m.Folder == SmsFolder.Sent).ToString();
+        OutboxCountText.Text = all.Count(m => m.Folder == SmsFolder.Outbox).ToString();
+        DraftsCountText.Text = all.Count(m => m.Folder == SmsFolder.Drafts).ToString();
+        TemplatesCountText.Text = all.Count(m => m.Folder == SmsFolder.Templates).ToString();
+        ReportsCountText.Text = all.Count(m => m.Folder == SmsFolder.Reports).ToString();
+
+        string query = SearchBox.Text?.Trim() ?? string.Empty;
+        var filtered = all
+            .Where(m => m.Folder == _currentFolder)
+            .Where(m => string.IsNullOrEmpty(query)
+                        || m.PhoneNumber.Contains(query, StringComparison.OrdinalIgnoreCase)
+                        || m.ContactName.Contains(query, StringComparison.OrdinalIgnoreCase)
+                        || m.Body.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(m => m.Timestamp)
+            .ToList();
+
+        SmsDataGrid.ItemsSource = filtered;
+        CurrentFolderTitle.Text = _currentFolder switch
+        {
+            SmsFolder.Inbox => "收件箱",
+            SmsFolder.Sent => "已发送",
+            SmsFolder.Outbox => "发件箱",
+            SmsFolder.Drafts => "草稿箱",
+            SmsFolder.Templates => "模板",
+            SmsFolder.Reports => "报告",
+            _ => "短信"
+        };
+        CurrentFolderSummary.Text = $"{filtered.Count} 条短信";
+    }
+
+    private void RefreshContacts()
+    {
+        ContactsDataGrid.ItemsSource = null;
+        ContactsDataGrid.ItemsSource = _app.DataStore.Contacts.OrderBy(c => c.DisplayName).ToList();
+    }
+
+    private void ShowOnlyView(UIElement view)
+    {
+        MessagesView.Visibility = Visibility.Collapsed;
+        StatusView.Visibility = Visibility.Collapsed;
+        DeviceView.Visibility = Visibility.Collapsed;
+        ContactsView.Visibility = Visibility.Collapsed;
+        LogView.Visibility = Visibility.Collapsed;
+        ModuleHostView.Visibility = Visibility.Collapsed;
+        view.Visibility = Visibility.Visible;
+    }
+
+    private void FolderNavList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (FolderNavList.SelectedItem is not ListBoxItem item) return;
+        SectionNavList.SelectedIndex = -1;
+
+        if (Enum.TryParse<SmsFolder>(item.Tag?.ToString(), out var folder))
+        {
+            _currentFolder = folder;
+            ShowOnlyView(MessagesView);
+            RefreshMessagesAndCounts();
+        }
+    }
+
+    private void SectionNavList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (SectionNavList.SelectedItem is not ListBoxItem item) return;
+        FolderNavList.SelectedIndex = -1;
+
+        string tag = item.Tag?.ToString() ?? "";
+        switch (tag)
+        {
+            case "Status":
+                ShowOnlyView(StatusView);
+                RefreshDeviceUi();
+                break;
+            case "Device":
+                ShowOnlyView(DeviceView);
+                RefreshDeviceUi();
+                break;
+            case "Contacts":
+                ShowOnlyView(ContactsView);
+                RefreshContacts();
+                break;
+            case "Log":
+                ShowOnlyView(LogView);
+                break;
+            default:
+                if (tag.StartsWith("Module:"))
+                {
+                    string modId = tag["Module:".Length..];
+                    var mod = _app.Modules.Modules.FirstOrDefault(m => m.Id == modId);
+                    if (mod != null)
+                    {
+                        if (!_moduleViewCache.TryGetValue(modId, out var view))
+                        {
+                            view = mod.CreateView();
+                            _moduleViewCache[modId] = view;
+                        }
+                        ModuleHostPresenter.Content = view;
+                        ShowOnlyView(ModuleHostView);
+                        mod.OnActivated();
+                    }
+                }
+                break;
+        }
+    }
+
+    private void SmsDataGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (SmsDataGrid.SelectedItem is not SmsMessageItem msg)
+        {
+            DetailSenderText.Text = "未选择短信";
+            DetailPhoneText.Text = "";
+            DetailMetaText.Text = "";
+            DetailBodyBox.Text = "";
+            BtnCopyCode.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (msg.IsUnread)
+        {
+            msg.IsUnread = false;
+            msg.Status = "已读";
+            _app.DataStore.SaveMessages();
+        }
+
+        DetailSenderText.Text = string.IsNullOrWhiteSpace(msg.ContactName) ? msg.PhoneNumber : msg.ContactName;
+        DetailPhoneText.Text = string.IsNullOrWhiteSpace(msg.ContactName) ? "" : msg.PhoneNumber;
+        DetailMetaText.Text = $"{msg.DisplayTime}  |  编码: {msg.Encoding}  |  分段: {msg.TotalParts}  |  状态: {msg.Status}";
+        DetailBodyBox.Text = msg.Body;
+
+        _lastExtractedCode = NotificationService.TryExtractVerificationCode(msg.Body);
+        if (!string.IsNullOrEmpty(_lastExtractedCode))
+        {
+            BtnCopyCode.Content = $"复制验证码 ({_lastExtractedCode})";
+            BtnCopyCode.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            BtnCopyCode.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void SmsDataGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (SmsDataGrid.SelectedItem is SmsMessageItem msg &&
+            (msg.Folder == SmsFolder.Drafts || msg.Folder == SmsFolder.Templates))
+        {
+            OpenComposeWindow(msg.PhoneNumber, msg.Body);
+        }
+    }
+
+    private void OpenComposeWindow(string initialPhone = "", string initialBody = "")
+    {
+        var win = new MessageWindow(_app, initialPhone, initialBody) { Owner = this };
+        win.ShowDialog();
+        RefreshMessagesAndCounts();
+    }
+
+    // ================= 按钮与菜单事件 =================
+
+    private void BtnNewSms_Click(object sender, RoutedEventArgs e) => OpenComposeWindow();
+
+    private void BtnReplySms_Click(object sender, RoutedEventArgs e)
+    {
+        if (SmsDataGrid.SelectedItem is SmsMessageItem msg)
+            OpenComposeWindow(msg.PhoneNumber, "");
+    }
+
+    private void BtnForwardSms_Click(object sender, RoutedEventArgs e)
+    {
+        if (SmsDataGrid.SelectedItem is SmsMessageItem msg)
+            OpenComposeWindow("", msg.Body);
+    }
+
+    private void BtnMarkUnread_Click(object sender, RoutedEventArgs e)
+    {
+        if (SmsDataGrid.SelectedItem is SmsMessageItem msg)
+        {
+            msg.IsUnread = true;
+            msg.Status = "未读";
+            _app.DataStore.SaveMessages();
+        }
+    }
+
+    private void BtnDeleteSms_Click(object sender, RoutedEventArgs e)
+    {
+        if (SmsDataGrid.SelectedItem is not SmsMessageItem msg) return;
+        if (MessageBox.Show("确定要删除选中的短信吗？", "删除确认", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        if (msg.SimIndex.HasValue && _app.WwanService.Status.IsConnected)
+            _app.WwanService.DeleteSmsFromSim(msg.SimIndex.Value);
+
+        _app.DataStore.DeleteSms(msg);
+    }
+
+    private void BtnCopyCode_Click(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrEmpty(_lastExtractedCode))
+        {
+            Clipboard.SetText(_lastExtractedCode);
+            _app.LogService.Info($"已复制验证码到剪贴板: {_lastExtractedCode}");
+        }
+    }
+
+    private void BtnSyncSms_Click(object sender, RoutedEventArgs e) => _app.WwanService.SynchronizeSms();
+    private void BtnConnect_Click(object sender, RoutedEventArgs e) { _app.WwanService.Connect(); RefreshDeviceUi(); }
+    private void BtnDisconnect_Click(object sender, RoutedEventArgs e) { _app.WwanService.Disconnect(); RefreshDeviceUi(); }
+    private void BtnRefreshStatus_Click(object sender, RoutedEventArgs e)
+    {
+        _app.WwanService.RefreshDeviceStatus();
+        _app.WwanService.RequestLive5GCellInfo();
+        RefreshDeviceUi();
+    }
+    private void MenuRadioOn_Click(object sender, RoutedEventArgs e) => _app.WwanService.SetRadioState(true);
+    private void MenuRadioOff_Click(object sender, RoutedEventArgs e) => _app.WwanService.SetRadioState(false);
+
+    private void BtnUssd_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new UssdWindow(_app) { Owner = this };
+        win.ShowDialog();
+    }
+
+    private void BtnSettings_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new SettingsWindow(_app) { Owner = this };
+        win.ShowDialog();
+    }
+
+    private void MenuAlwaysOnTop_Click(object sender, RoutedEventArgs e)
+    {
+        var s = _app.Settings.Clone();
+        s.AlwaysOnTop = MenuAlwaysOnTop.IsChecked;
+        _app.SettingsService.Save(s);
+    }
+
+    private void MenuEmulateSms_Click(object sender, RoutedEventArgs e)
+    {
+        _app.WwanService.EmulateIncomingSms("10086", $"【中国移动】您的登录验证码为 {Random.Shared.Next(100000, 999999)}，5分钟内有效，请勿泄露给他人。");
+    }
+
+    private void MenuProbeCapabilities_Click(object sender, RoutedEventArgs e)
+    {
+        var (qmiDetected, report) = _app.WwanService.RunCapabilityProbe();
+        if (qmiDetected && !_app.Settings.ProbeCapabilityPassed)
+        {
+            var s = _app.Settings.Clone();
+            s.ProbeCapabilityPassed = true;
+            _app.SettingsService.Save(s);
+        }
+        try { Clipboard.SetText(report); } catch { }
+        MessageBox.Show(report + "\n（完整报告已自动复制到剪贴板，同时已写入「程序日志」）",
+            "WWAN 底层能力探针", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private async void MenuQmiHandshake_Click(object sender, RoutedEventArgs e)
+    {
+        var (passed, report) = await _app.WwanService.TestQmiHandshakeAsync();
+        if (passed && !_app.Settings.ProbeQmiHandshakePassed)
+        {
+            var s = _app.Settings.Clone();
+            s.ProbeQmiHandshakePassed = true;
+            _app.SettingsService.Save(s);
+        }
+        try { Clipboard.SetText(report); } catch { }
+        MessageBox.Show(report + "\n（结果已自动复制到剪贴板）",
+            "Qualcomm QMI 握手测试", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e) => RefreshMessagesAndCounts();
+
+    private void NavToMessages_Click(object sender, RoutedEventArgs e) => FolderNavList.SelectedIndex = 0;
+    private void NavToStatus_Click(object sender, RoutedEventArgs e) => SectionNavList.SelectedIndex = 0;
+    private void NavToDevice_Click(object sender, RoutedEventArgs e) => SectionNavList.SelectedIndex = 1;
+    private void NavToContacts_Click(object sender, RoutedEventArgs e) => SectionNavList.SelectedIndex = 2;
+    private void NavToLog_Click(object sender, RoutedEventArgs e) => SectionNavList.SelectedIndex = 3;
+
+    // 通讯录操作
+    private void BtnNewContact_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new ContactWindow(_app, null) { Owner = this };
+        if (win.ShowDialog() == true) RefreshContacts();
+    }
+
+    private void BtnEditContact_Click(object sender, RoutedEventArgs e)
+    {
+        if (ContactsDataGrid.SelectedItem is ContactItem c)
+        {
+            var win = new ContactWindow(_app, c) { Owner = this };
+            if (win.ShowDialog() == true) RefreshContacts();
+        }
+    }
+
+    private void ContactsDataGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e) => BtnEditContact_Click(sender, e);
+
+    private void BtnSmsToContact_Click(object sender, RoutedEventArgs e)
+    {
+        if (ContactsDataGrid.SelectedItem is ContactItem c)
+            OpenComposeWindow(c.PhoneNumber, "");
+    }
+
+    private void BtnDeleteContact_Click(object sender, RoutedEventArgs e)
+    {
+        if (ContactsDataGrid.SelectedItem is ContactItem c &&
+            MessageBox.Show($"确定删除联系人 “{c.DisplayName}” 吗？", "确认", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+        {
+            _app.DataStore.DeleteContact(c);
+            RefreshContacts();
+        }
+    }
+
+    private void MenuExportSms_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new SaveFileDialog { Filter = "CSV 文件 (*.csv)|*.csv", FileName = $"SMS_Export_{DateTime.Now:yyyyMMdd}.csv" };
+        if (dlg.ShowDialog() == true)
+        {
+            _app.DataStore.ExportSmsToCsv(dlg.FileName, _app.Settings.CsvDelimiter);
+            _app.LogService.Info($"已导出短信至 {dlg.FileName}");
+        }
+    }
+
+    private void MenuExportContacts_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new SaveFileDialog { Filter = "CSV 文件 (*.csv)|*.csv", FileName = "Contacts.csv" };
+        if (dlg.ShowDialog() == true)
+        {
+            _app.DataStore.ExportContactsToCsv(dlg.FileName, _app.Settings.CsvDelimiter);
+            _app.LogService.Info($"已导出通讯录至 {dlg.FileName}");
+        }
+    }
+
+    private void MenuImportContacts_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog { Filter = "CSV 文件 (*.csv)|*.csv" };
+        if (dlg.ShowDialog() == true)
+        {
+            int count = _app.DataStore.ImportContactsFromCsv(dlg.FileName, _app.Settings.CsvDelimiter);
+            RefreshContacts();
+            MessageBox.Show($"成功导入 {count} 位联系人。", "导入完成", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    private void BtnCopyDeviceInfo_Click(object sender, RoutedEventArgs e) => Clipboard.SetText(DeviceLogBox.Text);
+    private void BtnClearLog_Click(object sender, RoutedEventArgs e) { _app.LogService.Clear(); AppLogBox.Clear(); }
+
+    private void DebugLogCheckBox_Changed(object sender, RoutedEventArgs e)
+    {
+        var s = _app.Settings.Clone();
+        s.EnableDebugLog = DebugLogCheckBox.IsChecked == true;
+        _app.SettingsService.Save(s);
+    }
+
+    private void MenuAbout_Click(object sender, RoutedEventArgs e)
+    {
+        string arch = RuntimeInformation.ProcessArchitecture switch
+        {
+            Architecture.Arm64 => "ARM64",
+            Architecture.X64 => "X64",
+            Architecture.X86 => "X86",
+            _ => RuntimeInformation.ProcessArchitecture.ToString().ToUpperInvariant()
+        };
+
+        MessageBox.Show(
+            $"WWAN SMS Toolkit\n" +
+            $"Designed by Jinkela with Gemini Neon\n" +
+            $"运行架构：{arch}\n" +
+            $"Enjoy it！",
+            "关于 WWAN SMS Toolkit", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    // ================= 托盘与退出控制 =================
+
+    private void MenuHideToTray_Click(object sender, RoutedEventArgs e) => HideToTray();
+
+    private void HideToTray()
+    {
+        Hide();
+        ShowInTaskbar = false;
+    }
+
+    private void RestoreFromTray()
+    {
+        ShowInTaskbar = true;
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    private void MainWindow_StateChanged(object sender, EventArgs e)
+    {
+        if (WindowState == WindowState.Minimized && _app.Settings.HideWhenMinimized)
+            HideToTray();
+    }
+
+    private void MainWindow_Closing(object? sender, CancelEventArgs e)
+    {
+        if (!_forceExit && _app.Settings.HideWhenClosing)
+        {
+            e.Cancel = true;
+            HideToTray();
+            return;
+        }
+
+        if (!_forceExit && _app.Settings.ConfirmBeforeExit)
+        {
+            if (MessageBox.Show("确定要退出 WWAN SMS Toolkit 吗？退出后将无法在后台接收短信通知。",
+                "退出确认", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                e.Cancel = true;
+                return;
+            }
+        }
+
+        Application.Current.Shutdown();
+    }
+
+    private void MenuExit_Click(object sender, RoutedEventArgs e) => ForceShutdown();
+
+    private void ForceShutdown()
+    {
+        _forceExit = true;
+        Close();
+        Application.Current.Shutdown();
+    }
+}
