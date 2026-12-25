@@ -22,7 +22,7 @@ public class CpeConsoleModule : IWwanFeatureModule
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
 
     public string Id => ModuleId;
-    public string DisplayName => "5G CPE 控制台";
+    public string DisplayName => Services.LocalizationService.T("Nav_CpeConsole", "5G CPE 控制台");
     public string Description => "高通 QMI 5G 射频仪表盘、锁频段/制式、QoS/QCI 与短信自动转发";
     public string IconGlyph => "\uE958"; // Cellular / Antenna
     public int Order => 10;
@@ -31,7 +31,7 @@ public class CpeConsoleModule : IWwanFeatureModule
     public void Initialize(IWwanHostContext hostContext)
     {
         _host = hostContext;
-        _qmi = new QmiClient(hostContext.WwanService, hostContext.LogService);
+        _qmi = new QmiClient(hostContext.WwanService, hostContext.LogService, hostContext.DataDirectory);
 
         // 挂接新短信事件用于自动转发
         _host.WwanService.NewSmsReceived += OnNewSmsReceived;
@@ -46,6 +46,11 @@ public class CpeConsoleModule : IWwanFeatureModule
     public void OnActivated()
     {
         _view?.RefreshUnlockStateAndData();
+    }
+
+    public void OnSystemResumed()
+    {
+        _qmi?.ResetSessionCache();
     }
 
     public async Task RefreshBottomBarFromQmiAsync()
@@ -111,5 +116,6 @@ public class CpeConsoleModule : IWwanFeatureModule
     public void Shutdown()
     {
         _view?.StopAutoRefresh();
+        try { _qmi?.ReleaseAllClientIdsAsync().Wait(1500); } catch { }
     }
 }

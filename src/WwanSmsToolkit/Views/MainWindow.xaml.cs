@@ -1,9 +1,11 @@
 using System.ComponentModel;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using WwanSmsToolkit.Extensibility;
@@ -23,11 +25,15 @@ public partial class MainWindow : Window
     private SmsFolder _currentFolder = SmsFolder.Inbox;
     private string? _lastExtractedCode;
     private bool _forceExit;
+    private AppThemePreference? _appliedTheme;
+    private WindowBackdropPreference? _appliedBackdrop;
+    private string _appliedModulesSignature = string.Empty;
 
     public MainWindow(App app)
     {
         _app = app;
         InitializeComponent();
+        Title = $"WWAN SMS Toolkit ({RuntimeInformation.ProcessArchitecture})";
 
         ApplyVisualSettings();
         InitializeTray();
@@ -98,6 +104,16 @@ public partial class MainWindow : Window
 
     private void MountExtensionModules()
     {
+        string sig = string.Join("|", _app.Modules.Modules
+            .Where(m => _app.Settings.IsModuleEnabled(m.Id))
+            .Select(m => $"{m.Id}:{m.DisplayName}"));
+
+        if (sig == _appliedModulesSignature)
+            return;
+        _appliedModulesSignature = sig;
+
+        string? prevSelectedTag = (SectionNavList.SelectedItem as ListBoxItem)?.Tag?.ToString();
+
         // 移除旧的动态模块导航项（保留前 4 个固定项：状态/设备/通讯录/日志）
         for (int i = SectionNavList.Items.Count - 1; i >= 0; i--)
         {
@@ -129,23 +145,42 @@ public partial class MainWindow : Window
             });
             panel.Children.Add(new TextBlock { Text = module.DisplayName, VerticalAlignment = VerticalAlignment.Center });
 
-            SectionNavList.Items.Add(new ListBoxItem
+            var item = new ListBoxItem
             {
                 Tag = $"Module:{module.Id}",
                 Padding = new Thickness(8, 6, 8, 6),
                 Content = panel,
                 ToolTip = module.Description
-            });
+            };
+            SectionNavList.Items.Add(item);
+            if (prevSelectedTag == $"Module:{module.Id}")
+                SectionNavList.SelectedItem = item;
+        }
+    }
+
+    public void PreviewBackgroundAdjustment(double opacity, double blurRadius)
+    {
+        if (CustomBgImage.Visibility == Visibility.Visible)
+        {
+            CustomBgImage.Opacity = Math.Clamp(opacity, 0.05, 1.0);
+            CustomBgBlur.Radius = Math.Clamp(blurRadius, 0, 30);
         }
     }
 
     private void ApplyVisualSettings()
     {
         var s = _app.Settings;
-        WindowBackdropHelper.ApplyGlobal(s.Theme, s.Backdrop);
+        if (_appliedTheme != s.Theme || _appliedBackdrop != s.Backdrop)
+        {
+            _appliedTheme = s.Theme;
+            _appliedBackdrop = s.Backdrop;
+            WindowBackdropHelper.ApplyGlobal(s.Theme, s.Backdrop);
+        }
+        ApplyCustomBranding(s);
         Topmost = s.AlwaysOnTop;
         MenuAlwaysOnTop.IsChecked = s.AlwaysOnTop;
         MountExtensionModules();
+        RefreshMessagesAndCounts();
 
         SmsDataGrid.RowHeight = s.LargeRows ? 36 : 30;
         FontSize = s.LargeText ? 14 : 13;
@@ -155,6 +190,60 @@ public partial class MainWindow : Window
         {
             _pollingTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(s.ReceivePollingIntervalSeconds, 10, 3600));
             _pollingTimer.Start();
+        }
+    }
+
+    private void ApplyCustomBranding(AppSettings s)
+    {
+        // 1. 自定义背景图 + 透明度 + 模糊度
+        if (!string.IsNullOrWhiteSpace(s.CustomBackgroundPath) && File.Exists(s.CustomBackgroundPath))
+        {
+            try
+            {
+                var bg = new BitmapImage();
+                bg.BeginInit();
+                bg.CacheOption = BitmapCacheOption.OnLoad;
+                bg.UriSource = new Uri(s.CustomBackgroundPath, UriKind.Absolute);
+                bg.EndInit();
+                bg.Freeze();
+                CustomBgImage.Source = bg;
+                CustomBgImage.Opacity = Math.Clamp(s.BackgroundOpacity, 0.05, 1.0);
+                CustomBgBlur.Radius = Math.Clamp(s.BackgroundBlurRadius, 0, 30);
+                CustomBgImage.Visibility = Visibility.Visible;
+            }
+            catch
+            {
+                CustomBgImage.Visibility = Visibility.Collapsed;
+            }
+        }
+        else
+        {
+            CustomBgImage.Source = null;
+            CustomBgImage.Visibility = Visibility.Collapsed;
+        }
+
+        // 2. 自定义窗口图标 + 系统托盘图标
+        if (!string.IsNullOrWhiteSpace(s.CustomIconPath) && File.Exists(s.CustomIconPath))
+        {
+            try
+            {
+                var ico = new BitmapImage();
+                ico.BeginInit();
+                ico.CacheOption = BitmapCacheOption.OnLoad;
+                ico.UriSource = new Uri(s.CustomIconPath, UriKind.Absolute);
+                ico.EndInit();
+                ico.Freeze();
+                foreach (Window w in Application.Current.Windows)
+                    w.Icon = ico;
+                _app.TrayIcon.UpdateIconFromFile(s.CustomIconPath);
+            }
+            catch { }
+        }
+        else
+        {
+            foreach (Window w in Application.Current.Windows)
+                w.ClearValue(Window.IconProperty);
+            _app.TrayIcon.UpdateIconFromFile(null);
         }
     }
 
@@ -224,15 +313,17 @@ public partial class MainWindow : Window
         SmsDataGrid.ItemsSource = filtered;
         CurrentFolderTitle.Text = _currentFolder switch
         {
-            SmsFolder.Inbox => "收件箱",
-            SmsFolder.Sent => "已发送",
-            SmsFolder.Outbox => "发件箱",
-            SmsFolder.Drafts => "草稿箱",
-            SmsFolder.Templates => "模板",
-            SmsFolder.Reports => "报告",
-            _ => "短信"
+            SmsFolder.Inbox => LocalizationService.T("Nav_Inbox", "收件箱"),
+            SmsFolder.Sent => LocalizationService.T("Nav_Sent", "已发送"),
+            SmsFolder.Outbox => LocalizationService.T("Nav_Outbox", "发件箱"),
+            SmsFolder.Drafts => LocalizationService.T("Nav_Drafts", "草稿箱"),
+            SmsFolder.Templates => LocalizationService.T("Nav_Templates", "模板"),
+            SmsFolder.Reports => LocalizationService.T("Nav_Reports", "报告"),
+            _ => "SMS"
         };
-        CurrentFolderSummary.Text = $"{filtered.Count} 条短信";
+        CurrentFolderSummary.Text = LocalizationService.IsEnglish
+            ? $"{filtered.Count} messages"
+            : $"{filtered.Count} 条短信";
     }
 
     private void RefreshContacts()
@@ -546,6 +637,7 @@ public partial class MainWindow : Window
     }
 
     private void BtnCopyDeviceInfo_Click(object sender, RoutedEventArgs e) => Clipboard.SetText(DeviceLogBox.Text);
+    private void BtnCopyLog_Click(object sender, RoutedEventArgs e) => Clipboard.SetText(AppLogBox.Text);
     private void BtnClearLog_Click(object sender, RoutedEventArgs e) { _app.LogService.Clear(); AppLogBox.Clear(); }
 
     private void DebugLogCheckBox_Changed(object sender, RoutedEventArgs e)
@@ -557,20 +649,8 @@ public partial class MainWindow : Window
 
     private void MenuAbout_Click(object sender, RoutedEventArgs e)
     {
-        string arch = RuntimeInformation.ProcessArchitecture switch
-        {
-            Architecture.Arm64 => "ARM64",
-            Architecture.X64 => "X64",
-            Architecture.X86 => "X86",
-            _ => RuntimeInformation.ProcessArchitecture.ToString().ToUpperInvariant()
-        };
-
-        MessageBox.Show(
-            $"WWAN SMS Toolkit\n" +
-            $"Designed by Jinkela with Gemini Neon\n" +
-            $"运行架构：{arch}\n" +
-            $"Enjoy it！",
-            "关于 WWAN SMS Toolkit", MessageBoxButton.OK, MessageBoxImage.Information);
+        var win = new AboutWindow(_app) { Owner = this };
+        win.ShowDialog();
     }
 
     // ================= 托盘与退出控制 =================

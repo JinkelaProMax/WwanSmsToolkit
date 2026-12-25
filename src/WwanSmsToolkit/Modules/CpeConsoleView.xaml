@@ -36,115 +36,144 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE958;" FontSize="17" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="5G CPE 高级控制台 (Qualcomm QMI Native)" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock Text="{DynamicResource Cpe_Title}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <CheckBox x:Name="ChkAutoRefresh" Content="自动刷新 (5s)" VerticalAlignment="Center" Margin="0,0,12,0"
+                    <CheckBox x:Name="ChkAutoRefresh" Content="{DynamicResource Cpe_AutoRefresh}" VerticalAlignment="Center" Margin="0,0,12,0"
                               IsChecked="True" Checked="ChkAutoRefresh_Changed" Unchecked="ChkAutoRefresh_Changed"/>
-                    <Button x:Name="BtnRefreshNow" Content="立即刷新" Click="BtnRefreshNow_Click" Padding="12,4"/>
+                    <Button x:Name="BtnRefreshNow" Content="{DynamicResource Cpe_RefreshNow}" Click="BtnRefreshNow_Click" Padding="12,4"/>
                 </StackPanel>
             </Grid>
 
             <TabControl Background="Transparent" BorderThickness="0">
-                <!-- 页签 1：5G / 4G 实时射频 + 波形图 + 基站切换日志 -->
-                <TabItem Header="5G / 4G 实时射频">
+                <!-- 页签 1：5G / 4G 实时射频（对齐 Cellular-Z 专业参数分区 + 波形图 + 基站日志） -->
+                <TabItem Header="{DynamicResource Cpe_Tab_Rf}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,8,0,0">
                         <StackPanel>
                             <Grid Margin="0,0,0,10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="10"/>
-                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="1.25*"/>
                                 </Grid.ColumnDefinitions>
 
-                                <!-- 5G NR 卡片 -->
-                                <Border Grid.Column="0" Padding="14" Style="{StaticResource CardPanelStyle}">
-                                    <StackPanel>
-                                        <TextBlock Text="5G NR 服务小区" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="90"/>
-                                                <ColumnDefinition Width="*"/>
-                                            </Grid.ColumnDefinitions>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="24"/>
-                                                <RowDefinition Height="24"/>
-                                                <RowDefinition Height="24"/>
-                                                <RowDefinition Height="24"/>
-                                                <RowDefinition Height="24"/>
-                                            </Grid.RowDefinitions>
-                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="NR 频段:" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtNrBand" Grid.Row="0" Grid.Column="1" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="NR-ARFCN:" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtNrArfcn" Grid.Row="1" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="RSRP:" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtNrRsrp" Grid.Row="2" Grid.Column="1" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Row="3" Grid.Column="0" Text="SINR:" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtNrSinr" Grid.Row="3" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Row="4" Grid.Column="0" Text="RSRQ:" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtNrRsrq" Grid.Row="4" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
-                                        </Grid>
-                                    </StackPanel>
-                                </Border>
+                                <!-- 左列：卡槽 / SIM & 网络运营商（对齐图 1 Cellular-Z） -->
+                                <StackPanel Grid.Column="0">
+                                    <Border Padding="12" Margin="0,0,0,10" Style="{StaticResource CardPanelStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="卡槽 / SIM 信息" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="86"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="23"/>
+                                                    <RowDefinition Height="23"/>
+                                                    <RowDefinition Height="23"/>
+                                                    <RowDefinition Height="23"/>
+                                                    <RowDefinition Height="23"/>
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Grid.Row="0" Grid.Column="0" Text="IMEI:" Opacity="0.7" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="TxtCzImei" Grid.Row="0" Grid.Column="1" Text="-" FontFamily="Consolas" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Row="1" Grid.Column="0" Text="SIM 运营商:" Opacity="0.7" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="TxtCzOperator" Grid.Row="1" Grid.Column="1" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Row="2" Grid.Column="0" Text="IMSI:" Opacity="0.7" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="TxtCzImsi" Grid.Row="2" Grid.Column="1" Text="-" FontFamily="Consolas" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Row="3" Grid.Column="0" Text="ICCID:" Opacity="0.7" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="TxtCzIccid" Grid.Row="3" Grid.Column="1" Text="-" FontFamily="Consolas" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Row="4" Grid.Column="0" Text="电话号码:" Opacity="0.7" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="TxtCzPhone" Grid.Row="4" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
 
-                                <!-- 4G LTE 卡片 -->
-                                <Border Grid.Column="2" Padding="14" Style="{StaticResource CardPanelStyle}">
+                                    <Border Padding="12" Style="{StaticResource CardPanelStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="网络运营商与数据承载 (WDS)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="86"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="23"/>
+                                                    <RowDefinition Height="23"/>
+                                                    <RowDefinition Height="23"/>
+                                                    <RowDefinition Height="23"/>
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Grid.Row="0" Grid.Column="0" Text="MCC / MNC:" Opacity="0.7" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="TxtCzMccMnc" Grid.Row="0" Grid.Column="1" Text="-" FontFamily="Consolas" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Row="1" Grid.Column="0" Text="APN / QCI:" Opacity="0.7" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="TxtApnQci" Grid.Row="1" Grid.Column="1" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Row="2" Grid.Column="0" Text="IP / MTU:" Opacity="0.7" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="TxtIpMtu" Grid.Row="2" Grid.Column="1" Text="-" FontFamily="Consolas" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Row="3" Grid.Column="0" Text="协商速率:" Opacity="0.7" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="TxtRates" Grid.Row="3" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- 右列：服务小区（Serving Cell，对齐图 1 Cellular-Z） -->
+                                <Border Grid.Column="2" Padding="12" Style="{StaticResource CardPanelStyle}">
                                     <StackPanel>
-                                        <TextBlock Text="4G LTE 锚点 / 服务小区" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                        <TextBlock Text="服务小区 (Serving Cell)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="90"/>
+                                                <ColumnDefinition Width="122"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="86"/>
                                                 <ColumnDefinition Width="*"/>
                                             </Grid.ColumnDefinitions>
                                             <Grid.RowDefinitions>
-                                                <RowDefinition Height="24"/>
-                                                <RowDefinition Height="24"/>
-                                                <RowDefinition Height="24"/>
-                                                <RowDefinition Height="24"/>
-                                                <RowDefinition Height="24"/>
+                                                <RowDefinition Height="25"/>
+                                                <RowDefinition Height="25"/>
+                                                <RowDefinition Height="25"/>
+                                                <RowDefinition Height="25"/>
+                                                <RowDefinition Height="25"/>
+                                                <RowDefinition Height="25"/>
+                                                <RowDefinition Height="25"/>
+                                                <RowDefinition Height="25"/>
                                             </Grid.RowDefinitions>
-                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="LTE 频段:" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtLteBand" Grid.Row="0" Grid.Column="1" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="EARFCN:" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtLteEarfcn" Grid.Row="1" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="RSRP / RSRQ:" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtLteRsrp" Grid.Row="2" Grid.Column="1" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Row="3" Grid.Column="0" Text="SNR / RSSI:" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtLteSnr" Grid.Row="3" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Row="4" Grid.Column="0" Text="PCI / TAC:" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtCellIds" Grid.Row="4" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="数据网:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtCzDataNet" Grid.Row="0" Grid.Column="1" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="0" Grid.Column="2" Text="小区类型:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtCzCellType" Grid.Row="0" Grid.Column="3" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="TAC:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtCzTac" Grid.Row="1" Grid.Column="1" Text="-" FontFamily="Consolas" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="2" Text="PCI:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtCzPci" Grid.Row="1" Grid.Column="3" Text="-" FontFamily="Consolas" VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="ECI / NCI:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtCzEci" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Text="-" FontFamily="Consolas" VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="3" Grid.Column="0" Text="ARFCN / EARFCN:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtCzArfcn" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" Text="-" FontFamily="Consolas" VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="4" Grid.Column="0" Text="FREQUENCY:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtCzFreq" Grid.Row="4" Grid.Column="1" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="4" Grid.Column="2" Text="BAND:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtCzBand" Grid.Row="4" Grid.Column="3" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="5" Grid.Column="0" Text="5G NR RSRP:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtNrRsrp" Grid.Row="5" Grid.Column="1" Text="-" FontWeight="SemiBold" Foreground="#0078D4" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="5" Grid.Column="2" Text="NR SINR:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtNrSinr" Grid.Row="5" Grid.Column="3" Text="-" FontWeight="SemiBold" Foreground="#107C10" VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="6" Grid.Column="0" Text="5G NR RSRQ:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtNrRsrq" Grid.Row="6" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="6" Grid.Column="2" Text="LTE BAND:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtLteBand" Grid.Row="6" Grid.Column="3" Text="-" VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="7" Grid.Column="0" Text="LTE RSRP / RSRQ:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtLteRsrp" Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="3" Text="-" VerticalAlignment="Center"/>
                                         </Grid>
                                     </StackPanel>
                                 </Border>
                             </Grid>
-
-                            <!-- WDS / QoS / QCI 卡片 -->
-                            <Border Padding="14" Margin="0,0,0,10" Style="{StaticResource CardPanelStyle}">
-                                <StackPanel>
-                                    <TextBlock Text="数据连接与 QoS / QCI 信息 (QMI WDS)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="90"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="90"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="24"/>
-                                            <RowDefinition Height="24"/>
-                                        </Grid.RowDefinitions>
-                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="APN:" Opacity="0.7" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtApn" Grid.Row="0" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
-                                        <TextBlock Grid.Row="0" Grid.Column="2" Text="协商速率:" Opacity="0.7" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtRates" Grid.Row="0" Grid.Column="3" Text="-" VerticalAlignment="Center"/>
-
-                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="IP / MTU:" Opacity="0.7" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtIpMtu" Grid.Row="1" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
-                                        <TextBlock Grid.Row="1" Grid.Column="2" Text="QCI / 5QI:" Opacity="0.7" VerticalAlignment="Center"/>
-                                        <TextBlock x:Name="TxtQci" Grid.Row="1" Grid.Column="3" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
 
                             <!-- 实时信号波形图 + 基站切换日志 -->
                             <Grid>
@@ -203,7 +232,7 @@
                 </TabItem>
 
                 <!-- 页签 2：制式与频段锁定 -->
-                <TabItem Header="制式与频段锁定">
+                <TabItem Header="{DynamicResource Cpe_Tab_Lock}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,8,0,0">
                         <Border Padding="16" Style="{StaticResource CardPanelStyle}">
                             <StackPanel>
@@ -250,71 +279,143 @@
                     </ScrollViewer>
                 </TabItem>
 
-                <!-- 页签 3：硬件级 GPS / 北斗卫星定位 (QMI LOC) -->
-                <TabItem Header="GPS / 北斗定位">
+                <!-- 页签 3：硬件级 GPS / 北斗卫星定位（对齐图 2 Cellular-Z 数据 + 天空图雷达 + 卫星列表） -->
+                <TabItem Header="{DynamicResource Cpe_Tab_Gnss}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,8,0,0">
-                        <Border Padding="16" Style="{StaticResource CardPanelStyle}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="高通 X62 独立硬件 GNSS 接收器 (QMI LOC)" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                        <Button x:Name="BtnStartGnss" Content="启动卫星定位" Click="BtnStartGnss_Click" Padding="12,5" Margin="0,0,8,0" FontWeight="SemiBold"/>
-                                        <Button x:Name="BtnStopGnss" Content="停止定位" Click="BtnStopGnss_Click" Padding="12,5" IsEnabled="False"/>
+                        <StackPanel>
+                            <!-- 顶部：左侧数据卡片 + 右侧卫星天空图雷达 -->
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.05*"/>
+                                    <ColumnDefinition Width="10"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- 数据卡片（对齐图 2） -->
+                                <Border Grid.Column="0" Padding="14" Style="{StaticResource CardPanelStyle}">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="定位数据 (GNSS)" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                <Button x:Name="BtnStartGnss" Content="启动定位" Click="BtnStartGnss_Click" Padding="10,4" Margin="0,0,6,0" FontWeight="SemiBold"/>
+                                                <Button x:Name="BtnStopGnss" Content="停止定位" Click="BtnStopGnss_Click" Padding="10,4" IsEnabled="False"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="92"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="24"/>
+                                                <RowDefinition Height="24"/>
+                                                <RowDefinition Height="24"/>
+                                                <RowDefinition Height="24"/>
+                                                <RowDefinition Height="24"/>
+                                                <RowDefinition Height="24"/>
+                                                <RowDefinition Height="24"/>
+                                                <RowDefinition Height="24"/>
+                                                <RowDefinition Height="24"/>
+                                            </Grid.RowDefinitions>
+
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="坐标类型:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="0" Grid.Column="1" Text="WGS-84" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="定位状态:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtGnssStatus" Grid.Row="1" Grid.Column="1" Text="未启动" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="经度:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtGnssLon" Grid.Row="2" Grid.Column="1" Text="-" FontFamily="Consolas" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="3" Grid.Column="0" Text="纬度:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtGnssLat" Grid.Row="3" Grid.Column="1" Text="-" FontFamily="Consolas" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="4" Grid.Column="0" Text="定位方式:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtGnssConstellations" Grid.Row="4" Grid.Column="1" Text="GPS / 北斗" VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="5" Grid.Column="0" Text="精度 (米):" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtGnssAcc" Grid.Row="5" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="6" Grid.Column="0" Text="高度 (米):" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtGnssAlt" Grid.Row="6" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="7" Grid.Column="0" Text="方位 (度):" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtGnssHeading" Grid.Row="7" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Row="8" Grid.Column="0" Text="速度 (米/秒):" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtGnssSpeed" Grid.Row="8" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
+                                        </Grid>
+
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="复制经纬度" Click="BtnCopyGnss_Click" Padding="10,4" Margin="0,0,8,0"/>
+                                            <Button Content="在地图中查看" Click="BtnOpenMap_Click" Padding="10,4"/>
+                                        </StackPanel>
                                     </StackPanel>
-                                </Grid>
+                                </Border>
 
-                                <Grid Margin="0,0,0,12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="105"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="105"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="28"/>
-                                        <RowDefinition Height="28"/>
-                                        <RowDefinition Height="28"/>
-                                        <RowDefinition Height="28"/>
-                                    </Grid.RowDefinitions>
+                                <!-- 卫星天空图 Skyplot 极坐标雷达（对齐图 2） -->
+                                <Border Grid.Column="2" Padding="14" Style="{StaticResource CardPanelStyle}">
+                                    <DockPanel>
+                                        <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="卫星天空图 (Skyplot)" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtGnssSats" Grid.Column="1" Text="0 颗可见" Opacity="0.75" FontSize="12" VerticalAlignment="Center"/>
+                                        </Grid>
+                                        <Canvas x:Name="SkyplotCanvas" Height="235" ClipToBounds="True" SizeChanged="SkyplotCanvas_SizeChanged"/>
+                                    </DockPanel>
+                                </Border>
+                            </Grid>
 
-                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="定位状态:" Opacity="0.7" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtGnssStatus" Grid.Row="0" Grid.Column="1" Text="未启动" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Row="0" Grid.Column="2" Text="可见 / 锁定星:" Opacity="0.7" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtGnssSats" Grid.Row="0" Grid.Column="3" Text="-" VerticalAlignment="Center"/>
-
-                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="经纬度 (WGS84):" Opacity="0.7" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtGnssLatLon" Grid.Row="1" Grid.Column="1" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="2" Text="星座系统:" Opacity="0.7" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtGnssConstellations" Grid.Row="1" Grid.Column="3" Text="-" VerticalAlignment="Center"/>
-
-                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="海拔高度:" Opacity="0.7" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtGnssAlt" Grid.Row="2" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Row="2" Grid.Column="2" Text="水平速度:" Opacity="0.7" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtGnssSpeed" Grid.Row="2" Grid.Column="3" Text="-" VerticalAlignment="Center"/>
-
-                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="水平精度:" Opacity="0.7" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtGnssAcc" Grid.Row="3" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Row="3" Grid.Column="2" Text="更新时间:" Opacity="0.7" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="TxtGnssTime" Grid.Row="3" Grid.Column="3" Text="-" VerticalAlignment="Center"/>
-                                </Grid>
-
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Content="复制经纬度" Click="BtnCopyGnss_Click" Padding="12,5" Margin="0,0,8,0"/>
-                                    <Button Content="在地图中查看" Click="BtnOpenMap_Click" Padding="12,5"/>
+                            <!-- 底部：卫星列表（100% 对齐图 2 列头） -->
+                            <Border Padding="12" Style="{StaticResource CardPanelStyle}">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="卫星列表" FontSize="14" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="TxtGnssTime" Grid.Column="1" Text="" Opacity="0.65" FontSize="12"/>
+                                    </Grid>
+                                    <DataGrid x:Name="GnssSatGrid" CellStyle="{StaticResource CenteredDataGridCellStyle}"
+                                              AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                                              Background="Transparent" BorderThickness="0" MinHeight="120" MaxHeight="200">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="方位角" Binding="{Binding AzimuthText}" Width="66"/>
+                                            <DataGridTextColumn Header="高度角" Binding="{Binding ElevationText}" Width="66"/>
+                                            <DataGridTemplateColumn Header="国旗" Width="48">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Image Source="{Binding FlagIcon}" Width="20" Height="14"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                            <DataGridTextColumn Header="类型" Binding="{Binding System}" Width="82"/>
+                                            <DataGridTextColumn Header="SVID" Binding="{Binding SvId}" Width="64"/>
+                                            <DataGridTextColumn Header="信噪比" Binding="{Binding SnrText}" Width="76"/>
+                                            <DataGridTextColumn Header="历书" Binding="{Binding AlmanacMark}" Width="56"/>
+                                            <DataGridTextColumn Header="星历" Binding="{Binding EphemerisMark}" Width="56"/>
+                                            <DataGridTextColumn Header="使用" Binding="{Binding UsedMark}" Width="*"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
                                 </StackPanel>
-                                <TextBlock Text="说明：硬件 GNSS 不依赖 Wi-Fi 与流量，室内信号弱时建议在窗边或室外测试搜星。"
-                                           Opacity="0.65" FontSize="12" Margin="0,10,0,0"/>
-                            </StackPanel>
-                        </Border>
+                            </Border>
+                        </StackPanel>
                     </ScrollViewer>
                 </TabItem>
 
                 <!-- 页签 4：SIM / eSIM 与硬件监控 + 语音能力检测 -->
-                <TabItem Header="SIM / 硬件监控">
+                <TabItem Header="{DynamicResource Cpe_Tab_Hw}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,8,0,0">
                         <StackPanel>
                             <Border Padding="14" Margin="0,0,0,10" Style="{StaticResource CardPanelStyle}">
@@ -357,10 +458,11 @@
                                         <TextBlock Grid.Column="0" Text="SIM / eSIM 多卡槽状态 (QMI UIM)" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal">
                                             <Button Content="切至卡槽 1" Click="BtnSwitchSlot1_Click" Padding="10,4" Margin="0,0,6,0"/>
-                                            <Button Content="切至卡槽 2 (eSIM)" Click="BtnSwitchSlot2_Click" Padding="10,4"/>
+                                            <Button Content="切至卡槽 2 (eSIM)" Click="BtnSwitchSlot2_Click" Padding="10,4" Margin="0,0,6,0"/>
+                                            <Button Content="系统卡槽设置 (Windows)" Click="BtnOpenWinCellular_Click" Padding="10,4"/>
                                         </StackPanel>
                                     </Grid>
-                                    <DataGrid x:Name="SimSlotsGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                                    <DataGrid x:Name="SimSlotsGrid" CellStyle="{StaticResource CenteredDataGridCellStyle}" AutoGenerateColumns="False" IsReadOnly="True"
                                               HeadersVisibility="Column" Background="Transparent" BorderThickness="0" MinHeight="80" MaxHeight="130">
                                         <DataGrid.Columns>
                                             <DataGridTextColumn Header="卡槽" Binding="{Binding SlotNumber}" Width="60"/>
@@ -452,7 +554,7 @@
                 </TabItem>
 
                 <!-- 页签 5：短信自动转发 -->
-                <TabItem Header="短信自动转发">
+                <TabItem Header="{DynamicResource Cpe_Tab_Forward}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,8,0,0">
                         <Border Padding="16" Style="{StaticResource CardPanelStyle}">
                             <StackPanel>

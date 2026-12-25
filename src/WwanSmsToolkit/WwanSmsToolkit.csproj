@@ -9,7 +9,8 @@
     <RuntimeIdentifiers>win-arm64;win-x64</RuntimeIdentifiers>
     <AssemblyName>WwanSmsToolkit</AssemblyName>
     <RootNamespace>WwanSmsToolkit</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
+    <ApplicationIcon>Assets\app_icon.ico</ApplicationIcon>
     <AssemblyTitle>WWAN SMS Toolkit (ARM64 Native)</AssemblyTitle>
     <Product>WWAN SMS Toolkit</Product>
     <Description>原生 ARM64 移动宽带短信与设备管理工具</Description>

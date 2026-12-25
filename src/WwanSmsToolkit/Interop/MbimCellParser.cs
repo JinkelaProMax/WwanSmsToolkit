@@ -231,6 +231,32 @@ public static class MbimCellParser
         _ => $"LTE({earfcn})"
     };
 
+    /// <summary>3GPP TS 38.104 标准 NR-ARFCN 转精确中心频率 (MHz)</summary>
+    public static double? NrArfcnToFreqMhz(uint arfcn)
+    {
+        if (arfcn == 0) return null;
+        if (arfcn < 600000) return Math.Round(arfcn * 0.005, 1);                          // 0 - 3000 MHz
+        if (arfcn < 2016667) return Math.Round(3000.0 + (arfcn - 600000) * 0.015, 1);     // 3000 - 24250 MHz
+        if (arfcn <= 3279165) return Math.Round(24250.08 + (arfcn - 2016667) * 0.06, 1);  // mmWave
+        return null;
+    }
+
+    /// <summary>3GPP TS 36.101 常见 LTE EARFCN 转下行中心频率 (MHz)</summary>
+    public static double? EarfcnToFreqMhz(uint earfcn) => earfcn switch
+    {
+        <= 599 => Math.Round(2110.0 + 0.1 * earfcn, 1),
+        >= 1200 and <= 1949 => Math.Round(1805.0 + 0.1 * (earfcn - 1200), 1),
+        >= 2400 and <= 2649 => Math.Round(869.0 + 0.1 * (earfcn - 2400), 1),
+        >= 2750 and <= 3449 => Math.Round(2620.0 + 0.1 * (earfcn - 2750), 1),
+        >= 3450 and <= 3799 => Math.Round(925.0 + 0.1 * (earfcn - 3450), 1),
+        >= 9210 and <= 9659 => Math.Round(758.0 + 0.1 * (earfcn - 9210), 1),
+        >= 37750 and <= 38249 => Math.Round(2570.0 + 0.1 * (earfcn - 37750), 1),
+        >= 38250 and <= 38649 => Math.Round(1880.0 + 0.1 * (earfcn - 38250), 1),
+        >= 38650 and <= 39649 => Math.Round(2300.0 + 0.1 * (earfcn - 38650), 1),
+        >= 39650 and <= 41589 => Math.Round(2496.0 + 0.1 * (earfcn - 39650), 1),
+        _ => null
+    };
+
     private static uint ReadU32(byte[] buf, int off) => BinaryPrimitives.ReadUInt32LittleEndian(buf.AsSpan(off, 4));
     private static int ReadI32(byte[] buf, int off) => BinaryPrimitives.ReadInt32LittleEndian(buf.AsSpan(off, 4));
     private static ulong ReadU64(byte[] buf, int off) => BinaryPrimitives.ReadUInt64LittleEndian(buf.AsSpan(off, 8));

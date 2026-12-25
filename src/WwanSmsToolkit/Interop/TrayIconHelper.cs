@@ -1,6 +1,9 @@
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace WwanSmsToolkit.Interop;
 
@@ -141,6 +144,115 @@ public sealed class TrayIconHelper : IDisposable
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr ExtractAssociatedIcon(IntPtr hInst, string lpIconPath, out ushort lpiIcon);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr LoadImage(IntPtr hInst, string lpszName, uint uType, int cxDesired, int cyDesired, uint fuLoad);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr hIcon);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr CreateIconIndirect(ref ICONINFO piconinfo);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateBitmap(int nWidth, int nHeight, uint cPlanes, uint cBitsPerPel, IntPtr lpvBits);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(IntPtr hObject);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ICONINFO
+    {
+        public bool fIcon;
+        public int xHotspot;
+        public int yHotspot;
+        public IntPtr hbmMask;
+        public IntPtr hbmColor;
+    }
+
+    private IntPtr _customHIcon = IntPtr.Zero;
+
+    public void UpdateIconFromFile(string? imagePath)
+    {
+        if (!_created) return;
+
+        IntPtr newIcon = IntPtr.Zero;
+        if (!string.IsNullOrWhiteSpace(imagePath) && File.Exists(imagePath))
+        {
+            try
+            {
+                if (imagePath.EndsWith(".ico", StringComparison.OrdinalIgnoreCase))
+                {
+                    newIcon = LoadImage(IntPtr.Zero, imagePath, 1 /* IMAGE_ICON */, 32, 32, 0x0010 /* LR_LOADFROMFILE */);
+                }
+                else
+                {
+                    newIcon = CreateHIconFromImageFile(imagePath, 32);
+                }
+            }
+            catch { }
+        }
+
+        if (newIcon == IntPtr.Zero)
+        {
+            // 恢复默认 exe 图标
+            try
+            {
+                var exePath = Environment.ProcessPath;
+                if (!string.IsNullOrEmpty(exePath))
+                    newIcon = ExtractAssociatedIcon(IntPtr.Zero, exePath, out _);
+            }
+            catch { }
+        }
+
+        if (newIcon != IntPtr.Zero)
+        {
+            if (_customHIcon != IntPtr.Zero)
+            {
+                DestroyIcon(_customHIcon);
+                _customHIcon = IntPtr.Zero;
+            }
+            _customHIcon = newIcon;
+            _nid.uFlags = NIF_ICON;
+            _nid.hIcon = newIcon;
+            Shell_NotifyIcon(NIM_MODIFY, ref _nid);
+        }
+    }
+
+    private static IntPtr CreateHIconFromImageFile(string path, int size)
+    {
+        var bmp = new BitmapImage();
+        bmp.BeginInit();
+        bmp.CacheOption = BitmapCacheOption.OnLoad;
+        bmp.DecodePixelWidth = size;
+        bmp.DecodePixelHeight = size;
+        bmp.UriSource = new Uri(path, UriKind.Absolute);
+        bmp.EndInit();
+        bmp.Freeze();
+
+        var formatted = new FormatConvertedBitmap(bmp, PixelFormats.Bgra32, null, 0);
+        int w = formatted.PixelWidth;
+        int h = formatted.PixelHeight;
+        byte[] pixels = new byte[w * h * 4];
+        formatted.CopyPixels(pixels, w * 4, 0);
+
+        IntPtr colorBmp = IntPtr.Zero;
+        IntPtr maskBmp = IntPtr.Zero;
+        var handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+        try
+        {
+            colorBmp = CreateBitmap(w, h, 1, 32, handle.AddrOfPinnedObject());
+            maskBmp = CreateBitmap(w, h, 1, 1, IntPtr.Zero);
+            var ii = new ICONINFO { fIcon = true, hbmColor = colorBmp, hbmMask = maskBmp };
+            return CreateIconIndirect(ref ii);
+        }
+        finally
+        {
+            handle.Free();
+            if (colorBmp != IntPtr.Zero) DeleteObject(colorBmp);
+            if (maskBmp != IntPtr.Zero) DeleteObject(maskBmp);
+        }
+    }
 
     public void UpdateTooltip(string tooltip)
     {

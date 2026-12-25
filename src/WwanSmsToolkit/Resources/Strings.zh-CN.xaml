@@ -1,0 +1,119 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <!-- 菜单栏 -->
+    <sys:String x:Key="Menu_File">文件(_F)</sys:String>
+    <sys:String x:Key="Menu_View">视图(_V)</sys:String>
+    <sys:String x:Key="Menu_Sms">短信(_S)</sys:String>
+    <sys:String x:Key="Menu_Contacts">通讯录(_C)</sys:String>
+    <sys:String x:Key="Menu_Tools">设备与工具(_T)</sys:String>
+    <sys:String x:Key="Menu_Options">选项(_O)</sys:String>
+    <sys:String x:Key="Menu_Help">帮助(_H)</sys:String>
+    <sys:String x:Key="Menu_NewSms">新建短信...</sys:String>
+    <sys:String x:Key="Menu_ExportSmsCsv">导出全部短信 (CSV)...</sys:String>
+    <sys:String x:Key="Menu_HideTray">最小化到托盘</sys:String>
+    <sys:String x:Key="Menu_Exit">退出(_X)</sys:String>
+    <sys:String x:Key="Menu_Settings">程序设置...</sys:String>
+    <sys:String x:Key="Menu_AlwaysOnTop">总在最前</sys:String>
+    <sys:String x:Key="Menu_About">关于 WWAN SMS Toolkit...</sys:String>
+    <sys:String x:Key="Menu_Connect">启动移动宽带接口</sys:String>
+    <sys:String x:Key="Menu_Disconnect">停止移动宽带接口</sys:String>
+    <sys:String x:Key="Menu_RadioOn">打开射频</sys:String>
+    <sys:String x:Key="Menu_RadioOff">关闭射频</sys:String>
+    <sys:String x:Key="Menu_Ussd">USSD 会话...</sys:String>
+    <sys:String x:Key="Menu_RefreshDevice">刷新设备信息</sys:String>
+    <sys:String x:Key="Menu_ProbeCap">探针: 检测 5G / QMI / AT 底层能力</sys:String>
+    <sys:String x:Key="Menu_ProbeQmi">探针: QMI 5G 通道只读握手测试</sys:String>
+    <sys:String x:Key="Menu_EmulateSms">调试: 模拟接收测试短信</sys:String>
+
+    <!-- 工具栏 -->
+    <sys:String x:Key="Tb_New">新建</sys:String>
+    <sys:String x:Key="Tb_Reply">回复</sys:String>
+    <sys:String x:Key="Tb_Forward">转发</sys:String>
+    <sys:String x:Key="Tb_Delete">删除</sys:String>
+    <sys:String x:Key="Tb_Sync">同步短信</sys:String>
+    <sys:String x:Key="Tb_Connect">连接设备</sys:String>
+    <sys:String x:Key="Tb_Settings">设置</sys:String>
+    <sys:String x:Key="Search_Placeholder">搜索号码、联系人或短信...</sys:String>
+
+    <!-- 左侧导航 -->
+    <sys:String x:Key="Nav_SmsCategories">短信分类</sys:String>
+    <sys:String x:Key="Nav_Inbox">收件箱</sys:String>
+    <sys:String x:Key="Nav_Sent">已发送</sys:String>
+    <sys:String x:Key="Nav_Outbox">发件箱</sys:String>
+    <sys:String x:Key="Nav_Drafts">草稿箱</sys:String>
+    <sys:String x:Key="Nav_Templates">模板</sys:String>
+    <sys:String x:Key="Nav_Reports">报告</sys:String>
+    <sys:String x:Key="Nav_Features">功能与扩展</sys:String>
+    <sys:String x:Key="Nav_Status">状态</sys:String>
+    <sys:String x:Key="Nav_Device">设备</sys:String>
+    <sys:String x:Key="Nav_Contacts">通讯录</sys:String>
+    <sys:String x:Key="Nav_Log">程序日志</sys:String>
+    <sys:String x:Key="Nav_CpeConsole">5G CPE 控制台</sys:String>
+
+    <!-- 表格与主界面 -->
+    <sys:String x:Key="Col_Time">时间</sys:String>
+    <sys:String x:Key="Col_SenderRecipient">发件人 / 收件人</sys:String>
+    <sys:String x:Key="Col_Status">状态</sys:String>
+    <sys:String x:Key="Col_Body">短信内容</sys:String>
+    <sys:String x:Key="Detail_NoneSelected">未选择短信</sys:String>
+    <sys:String x:Key="Status_Title">WWAN 设备与网络状态</sys:String>
+    <sys:String x:Key="Status_Refresh">刷新状态</sys:String>
+    <sys:String x:Key="Device_Title">设备详细信息</sys:String>
+    <sys:String x:Key="Device_CopyAll">复制全部信息</sys:String>
+    <sys:String x:Key="Contacts_New">新建联系人</sys:String>
+    <sys:String x:Key="Contacts_Edit">编辑</sys:String>
+    <sys:String x:Key="Contacts_SendSms">发短信</sys:String>
+    <sys:String x:Key="Log_Title">程序运行日志</sys:String>
+    <sys:String x:Key="Log_Debug">调试模式</sys:String>
+    <sys:String x:Key="Log_Clear">清空日志</sys:String>
+
+    <!-- 设置页 -->
+    <sys:String x:Key="Set_WindowTitle">程序设置</sys:String>
+    <sys:String x:Key="Set_Cat_General">常规与启动</sys:String>
+    <sys:String x:Key="Set_Cat_Appearance">外观与特效</sys:String>
+    <sys:String x:Key="Set_Cat_Sms">短信</sys:String>
+    <sys:String x:Key="Set_Cat_Notify">通知与托盘</sys:String>
+    <sys:String x:Key="Set_Cat_Network">网络与 USSD</sys:String>
+    <sys:String x:Key="Set_Cat_Backup">备份 / 恢复</sys:String>
+    <sys:String x:Key="Set_Cat_Modules">扩展模块</sys:String>
+    <sys:String x:Key="Set_LanguageLabel">语言 / Language:</sys:String>
+    <sys:String x:Key="Set_AutoStart">随 Windows 开机自动启动（默认开启）</sys:String>
+    <sys:String x:Key="Set_StartMin">开机/启动时静默最小化到系统托盘</sys:String>
+    <sys:String x:Key="Set_HideMin">最小化窗口时隐藏到系统托盘</sys:String>
+    <sys:String x:Key="Set_HideClose">点击关闭按钮时最小化到托盘而非退出</sys:String>
+    <sys:String x:Key="Set_AlwaysOnTop">窗口总在最前</sys:String>
+    <sys:String x:Key="Set_ConfirmExit">彻底退出程序前弹窗确认</sys:String>
+    <sys:String x:Key="Set_AppearanceTitle">外观与 Windows 11 现代化特效</sys:String>
+    <sys:String x:Key="Set_ThemeLabel">颜色主题:</sys:String>
+    <sys:String x:Key="Set_BackdropLabel">窗口背景材质:</sys:String>
+    <sys:String x:Key="Set_LargeText">增大界面字体</sys:String>
+    <sys:String x:Key="Set_LargeRows">增大短信列表行高</sys:String>
+    <sys:String x:Key="Set_CustomIconLabel">自定义程序与托盘图标 (.ico / .png / .jpg):</sys:String>
+    <sys:String x:Key="Set_PickIcon">选择图标...</sys:String>
+    <sys:String x:Key="Set_ResetIcon">恢复默认</sys:String>
+    <sys:String x:Key="Set_CustomBgLabel">自定义软件背景图 (.png / .jpg / .webp):</sys:String>
+    <sys:String x:Key="Set_PickBg">选择图片...</sys:String>
+    <sys:String x:Key="Set_ClearBg">清除背景</sys:String>
+    <sys:String x:Key="Set_BgOpacity">背景不透明度:</sys:String>
+    <sys:String x:Key="Set_BgBlur">背景模糊度:</sys:String>
+    <sys:String x:Key="Set_BackupTitle">备份 / 恢复</sys:String>
+    <sys:String x:Key="Set_DbPathLabel">当前数据库存储目录（默认位于软件根目录 DB 文件夹）:</sys:String>
+    <sys:String x:Key="Set_OpenDir">打开目录</sys:String>
+    <sys:String x:Key="Set_BackupBtn">备份数据库</sys:String>
+    <sys:String x:Key="Set_RestoreBtn">恢复 / 导入数据库...</sys:String>
+    <sys:String x:Key="Set_ModulesTitle">扩展功能模块管理</sys:String>
+    <sys:String x:Key="Btn_Apply">应用</sys:String>
+    <sys:String x:Key="Btn_Ok">确定</sys:String>
+    <sys:String x:Key="Btn_Cancel">取消</sys:String>
+
+    <!-- 5G CPE 控制台 -->
+    <sys:String x:Key="Cpe_Title">5G CPE 高级控制台 (Qualcomm QMI Native)</sys:String>
+    <sys:String x:Key="Cpe_AutoRefresh">自动刷新 (5s)</sys:String>
+    <sys:String x:Key="Cpe_RefreshNow">立即刷新</sys:String>
+    <sys:String x:Key="Cpe_Tab_Rf">5G / 4G 实时射频</sys:String>
+    <sys:String x:Key="Cpe_Tab_Lock">制式与频段锁定</sys:String>
+    <sys:String x:Key="Cpe_Tab_Gnss">GPS / 北斗定位</sys:String>
+    <sys:String x:Key="Cpe_Tab_Hw">SIM / 硬件监控</sys:String>
+    <sys:String x:Key="Cpe_Tab_Forward">短信自动转发</sys:String>
+</ResourceDictionary>

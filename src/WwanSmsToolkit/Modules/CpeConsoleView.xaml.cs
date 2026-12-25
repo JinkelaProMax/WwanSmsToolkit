@@ -24,6 +24,7 @@ public partial class CpeConsoleView : UserControl
     private string _lastBandKey = string.Empty;
     private QmiGnssFix? _lastGnssFix;
     private bool _gnssRunning;
+    private bool _isRefreshingRf;
 
     public CpeConsoleView(IWwanHostContext host, QmiClient qmi)
     {
@@ -116,38 +117,73 @@ public partial class CpeConsoleView : UserControl
 
     private async Task RefreshRfAsync()
     {
+        if (_isRefreshingRf) return;
+        _isRefreshingRf = true;
+        try
+        {
+            await RefreshRfCoreAsync();
+        }
+        finally
+        {
+            _isRefreshingRf = false;
+        }
+    }
+
+    private async Task RefreshRfCoreAsync()
+    {
         var snap = await _qmi.QueryFullSnapshotAsync();
         if (snap == null) return;
 
         if (snap.HasNr || snap.HasLte)
             _host.WwanService.ApplyQmiSnapshotToStatus(snap);
 
-        TxtNrBand.Text = snap.HasNr
-            ? (string.IsNullOrEmpty(snap.NrBandwidth) ? snap.NrBand : $"{snap.NrBand}  ({snap.NrBandwidth})")
-            : "-";
-        TxtNrArfcn.Text = snap.HasNr && snap.NrArfcn > 0 ? snap.NrArfcn.ToString() : "-";
+        var st = _host.WwanService.Status;
+        TxtCzImei.Text = st.DeviceId;
+        TxtCzOperator.Text = st.ProviderName;
+        TxtCzImsi.Text = st.SubscriberId;
+        TxtCzIccid.Text = st.SimIccId;
+        TxtCzPhone.Text = st.PhoneNumber;
+
+        string pid = st.ProviderId ?? "";
+        TxtCzMccMnc.Text = pid.Length >= 5 ? $"MCC {pid[..3]}  /  MNC {pid[3..]}" : pid;
+
+        TxtApnQci.Text = $"{snap.Apn}  |  {(snap.Qci.HasValue ? $"QCI {snap.Qci.Value}" : "QCI -")}";
+        bool hasRx = snap.MaxRxMbps.HasValue && snap.MaxRxMbps.Value > 0;
+        bool hasTx = snap.MaxTxMbps.HasValue && snap.MaxTxMbps.Value > 0;
+        TxtRates.Text = (hasRx && hasTx)
+            ? $"↓ {snap.MaxRxMbps!.Value:0.#} Mbps / ↑ {snap.MaxTxMbps!.Value:0.#} Mbps"
+            : (hasRx ? $"↓ {snap.MaxRxMbps!.Value:0.#} Mbps（系统链路协商）"
+            : (hasTx ? $"↑ {snap.MaxTxMbps!.Value:0.#} Mbps" : "-"));
+        TxtIpMtu.Text = $"{snap.IpAddress} / MTU {snap.Mtu?.ToString() ?? "-"}";
+
+        TxtCzDataNet.Text = st.DataClass;
+        TxtCzCellType.Text = snap.HasNr ? (snap.HasLte ? "NR5G + LTE" : "NR5G") : (snap.HasLte ? "LTE" : "-");
+        TxtCzTac.Text = snap.ServingTac?.ToString() ?? "-";
+        TxtCzPci.Text = snap.ServingPci?.ToString() ?? "-";
+        TxtCzEci.Text = snap.ServingCellId?.ToString() ?? "-";
+
+        string arfcnText = snap.HasNr && snap.NrArfcn > 0
+            ? $"NR {snap.NrArfcn}" + (snap.HasLte && snap.LteEarfcn > 0 ? $"  /  LTE {snap.LteEarfcn}" : "")
+            : (snap.HasLte && snap.LteEarfcn > 0 ? $"LTE {snap.LteEarfcn}" : "-");
+        TxtCzArfcn.Text = arfcnText;
+
+        double? freqMhz = snap.HasNr && snap.NrArfcn > 0
+            ? MbimCellParser.NrArfcnToFreqMhz(snap.NrArfcn)
+            : (snap.HasLte && snap.LteEarfcn > 0 ? MbimCellParser.EarfcnToFreqMhz(snap.LteEarfcn) : null);
+        TxtCzFreq.Text = freqMhz.HasValue ? $"{freqMhz.Value:0.0} MHz" : "-";
+
+        string mainBand = snap.HasNr
+            ? (string.IsNullOrEmpty(snap.NrBandwidth) ? snap.NrBand : $"{snap.NrBand} ({snap.NrBandwidth})")
+            : (snap.HasLte ? snap.LteBand : "-");
+        TxtCzBand.Text = mainBand;
+
         TxtNrRsrp.Text = snap.NrRsrpDbm.HasValue ? $"{snap.NrRsrpDbm.Value} dBm" : "-";
         TxtNrSinr.Text = snap.NrSinrDb.HasValue ? $"{snap.NrSinrDb.Value:0.#} dB" : "-";
         TxtNrRsrq.Text = snap.NrRsrqDb.HasValue ? $"{snap.NrRsrqDb.Value:0.#} dB" : "-";
-
-        TxtLteBand.Text = snap.HasLte
-            ? (string.IsNullOrEmpty(snap.LteBandwidth) ? snap.LteBand : $"{snap.LteBand}  ({snap.LteBandwidth})")
-            : "-";
-        TxtLteEarfcn.Text = snap.HasLte && snap.LteEarfcn > 0 ? snap.LteEarfcn.ToString() : "-";
+        TxtLteBand.Text = snap.HasLte ? snap.LteBand : "-";
         TxtLteRsrp.Text = snap.LteRsrpDbm.HasValue
             ? $"{snap.LteRsrpDbm.Value} dBm / {(snap.LteRsrqDb.HasValue ? $"{snap.LteRsrqDb.Value} dB" : "-")}"
             : "-";
-        TxtLteSnr.Text = snap.LteSnrDb.HasValue
-            ? $"{snap.LteSnrDb.Value:0.#} dB / {(snap.LteRssiDbm.HasValue ? $"{snap.LteRssiDbm.Value} dBm" : "-")}"
-            : "-";
-        TxtCellIds.Text = $"PCI={snap.ServingPci?.ToString() ?? "-"}, TAC={snap.ServingTac?.ToString() ?? "-"}, CellID={snap.ServingCellId?.ToString() ?? "-"}";
-
-        TxtApn.Text = snap.Apn;
-        TxtRates.Text = (snap.MaxRxMbps.HasValue || snap.MaxTxMbps.HasValue)
-            ? $"下行 {snap.MaxRxMbps?.ToString("0.#") ?? "-"} Mbps / 上行 {snap.MaxTxMbps?.ToString("0.#") ?? "-"} Mbps"
-            : "-";
-        TxtIpMtu.Text = $"{snap.IpAddress} / MTU {snap.Mtu?.ToString() ?? "-"}";
-        TxtQci.Text = snap.Qci.HasValue ? $"QCI {snap.Qci.Value}" : "未上报 / 随承载动态分配";
 
         // 更新波形图采样
         int? rsrp = snap.NrRsrpDbm ?? snap.LteRsrpDbm;
@@ -352,15 +388,146 @@ public partial class CpeConsoleView : UserControl
     {
         _lastGnssFix = fix;
         TxtGnssStatus.Text = fix.SessionStatus;
-        TxtGnssSats.Text = $"{fix.SatellitesInView} 颗可见 / {fix.SatellitesUsed} 颗参与定位";
-        TxtGnssConstellations.Text = fix.Constellations;
-        TxtGnssLatLon.Text = (fix.Latitude.HasValue && fix.Longitude.HasValue)
-            ? $"{fix.Latitude.Value:F6}, {fix.Longitude.Value:F6}"
-            : "-";
-        TxtGnssAlt.Text = fix.AltitudeMeters.HasValue ? $"{fix.AltitudeMeters.Value:0.0} m" : "-";
-        TxtGnssSpeed.Text = fix.SpeedKmh.HasValue ? $"{fix.SpeedKmh.Value:0.0} km/h" : "-";
-        TxtGnssAcc.Text = fix.AccuracyMeters.HasValue ? $"±{fix.AccuracyMeters.Value:0.0} m" : "-";
-        TxtGnssTime.Text = fix.Timestamp.ToString("HH:mm:ss");
+        TxtGnssSats.Text = $"{fix.SatellitesInView} 颗可见 / {fix.SatellitesTracked} 颗跟踪 / {fix.SatellitesUsed} 颗使用";
+        TxtGnssConstellations.Text = string.IsNullOrWhiteSpace(fix.Constellations) || fix.Constellations == "-"
+            ? "GPS / 北斗"
+            : fix.Constellations;
+        TxtGnssLon.Text = fix.Longitude.HasValue ? $"{fix.Longitude.Value:F6}" : "-";
+        TxtGnssLat.Text = fix.Latitude.HasValue ? $"{fix.Latitude.Value:F6}" : "-";
+        TxtGnssAlt.Text = fix.AltitudeMeters.HasValue ? $"{fix.AltitudeMeters.Value:0.#}" : "-";
+        TxtGnssHeading.Text = fix.HeadingDeg.HasValue
+            ? $"{fix.HeadingDeg.Value:0.##}°"
+            : (fix.SpeedMps.HasValue && fix.SpeedMps.Value < 0.05 ? "静止 (-)" : "-");
+        TxtGnssSpeed.Text = fix.SpeedMps.HasValue ? $"{fix.SpeedMps.Value:0.00} m/s ({fix.SpeedKmh:0.#} km/h)" : "-";
+        TxtGnssAcc.Text = fix.AccuracyMeters.HasValue ? $"{fix.AccuracyMeters.Value:0.#}" : "-";
+        TxtGnssTime.Text = $"更新于 {fix.Timestamp:HH:mm:ss}";
+        GnssSatGrid.ItemsSource = fix.Satellites.ToList();
+        RedrawSkyplot();
+    }
+
+    private void SkyplotCanvas_SizeChanged(object sender, SizeChangedEventArgs e) => RedrawSkyplot();
+
+    private void RedrawSkyplot()
+    {
+        double w = SkyplotCanvas.ActualWidth;
+        double h = SkyplotCanvas.ActualHeight;
+        if (w < 80 || h < 80) return;
+
+        SkyplotCanvas.Children.Clear();
+
+        double cx = w / 2.0 + 18;
+        double cy = h / 2.0;
+        double maxR = Math.Min(w - 70, h - 28) / 2.0;
+        if (maxR < 30) return;
+
+        var ringStroke = new SolidColorBrush(Color.FromArgb(90, 128, 128, 128));
+        var ringFillOuter = new SolidColorBrush(Color.FromArgb(24, 128, 128, 128));
+        var ringFillInner = new SolidColorBrush(Color.FromArgb(32, 128, 128, 128));
+
+        // 三层同心圆（0° / 30° / 60° 高度角）
+        double[] radii = { maxR, maxR * 2.0 / 3.0, maxR / 3.0 };
+        for (int i = 0; i < radii.Length; i++)
+        {
+            double r = radii[i];
+            var circle = new Ellipse
+            {
+                Width = r * 2, Height = r * 2,
+                Stroke = ringStroke, StrokeThickness = 1,
+                Fill = i == 0 ? ringFillOuter : (i == 2 ? ringFillInner : Brushes.Transparent)
+            };
+            Canvas.SetLeft(circle, cx - r);
+            Canvas.SetTop(circle, cy - r);
+            SkyplotCanvas.Children.Add(circle);
+        }
+
+        // 十字方位线 + N / E / S / W 标注
+        SkyplotCanvas.Children.Add(new Line { X1 = cx - maxR, X2 = cx + maxR, Y1 = cy, Y2 = cy, Stroke = ringStroke, StrokeThickness = 0.8 });
+        SkyplotCanvas.Children.Add(new Line { X1 = cx, X2 = cx, Y1 = cy - maxR, Y2 = cy + maxR, Stroke = ringStroke, StrokeThickness = 0.8 });
+
+        void AddDir(string t, double x, double y)
+        {
+            var tb = new TextBlock { Text = t, FontSize = 10, FontWeight = FontWeights.SemiBold, Opacity = 0.65 };
+            Canvas.SetLeft(tb, x); Canvas.SetTop(tb, y);
+            SkyplotCanvas.Children.Add(tb);
+        }
+        AddDir("N", cx - 4, cy - maxR - 14);
+        AddDir("S", cx - 3, cy + maxR + 1);
+        AddDir("W", cx - maxR - 13, cy - 7);
+        AddDir("E", cx + maxR + 4, cy - 7);
+
+        var sats = _lastGnssFix?.Satellites ?? new List<QmiSatelliteItem>();
+
+        // 左上角各星座国旗图例与数量
+        var grouped = sats.GroupBy(s => s.System).OrderByDescending(g => g.Count()).ToList();
+        double ly = 4;
+        foreach (var g in grouped)
+        {
+            var flagImg = new Image
+            {
+                Source = Helpers.FlagIconHelper.GetFlagForConstellation(g.Key),
+                Width = 16,
+                Height = 11,
+                Stretch = Stretch.Uniform
+            };
+            Canvas.SetLeft(flagImg, 4);
+            Canvas.SetTop(flagImg, ly + 2);
+            SkyplotCanvas.Children.Add(flagImg);
+
+            var lbl = new TextBlock { Text = $"{g.Key} {g.Count()}", FontSize = 11, Opacity = 0.85 };
+            Canvas.SetLeft(lbl, 24);
+            Canvas.SetTop(lbl, ly);
+            SkyplotCanvas.Children.Add(lbl);
+            ly += 18;
+        }
+
+        // 在极坐标雷达图上绘制每颗卫星的国旗图标与 SVID
+        foreach (var sat in sats)
+        {
+            if (sat.ElevationDeg <= 0 && sat.AzimuthDeg <= 0) continue;
+            double r = maxR * (1.0 - Math.Clamp(sat.ElevationDeg, 0, 90) / 90.0);
+            double rad = (sat.AzimuthDeg - 90.0) * Math.PI / 180.0;
+            double sx = cx + r * Math.Cos(rad);
+            double sy = cy + r * Math.Sin(rad);
+
+            double fw = sat.UsedInFix ? 16 : 13;
+            double fh = sat.UsedInFix ? 11 : 9;
+
+            var badge = new Border
+            {
+                Width = fw,
+                Height = fh,
+                CornerRadius = new CornerRadius(1.5),
+                Effect = new System.Windows.Media.Effects.DropShadowEffect
+                {
+                    Color = Colors.Black,
+                    BlurRadius = 4,
+                    ShadowDepth = 1,
+                    Opacity = 0.28
+                },
+                Child = new Image
+                {
+                    Source = sat.FlagIcon,
+                    Width = fw,
+                    Height = fh,
+                    Stretch = Stretch.Fill
+                },
+                ToolTip = $"{sat.System} SV#{sat.SvId} | SNR: {sat.SnrText} | 仰角: {sat.ElevationText} | 方位: {sat.AzimuthText}"
+            };
+            Canvas.SetLeft(badge, sx - badge.Width / 2.0);
+            Canvas.SetTop(badge, sy - badge.Height / 2.0);
+            SkyplotCanvas.Children.Add(badge);
+
+            var idLbl = new TextBlock
+            {
+                Text = sat.SvId.ToString(),
+                FontSize = 9,
+                FontWeight = FontWeights.SemiBold,
+                Opacity = 0.88
+            };
+            Canvas.SetLeft(idLbl, sx + fw / 2.0 + 2);
+            Canvas.SetTop(idLbl, sy - 6);
+            SkyplotCanvas.Children.Add(idLbl);
+        }
     }
 
     private void BtnCopyGnss_Click(object sender, RoutedEventArgs e)
@@ -393,6 +560,18 @@ public partial class CpeConsoleView : UserControl
 
     private async void BtnSwitchSlot1_Click(object sender, RoutedEventArgs e) => await SwitchSlotWithConfirmAsync(1);
     private async void BtnSwitchSlot2_Click(object sender, RoutedEventArgs e) => await SwitchSlotWithConfirmAsync(2);
+
+    private void BtnOpenWinCellular_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("ms-settings:network-cellular") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            TxtSlotHint.Text = $"打开 Windows 手机网络设置失败: {ex.Message}";
+        }
+    }
 
     private async Task SwitchSlotWithConfirmAsync(int slot)
     {

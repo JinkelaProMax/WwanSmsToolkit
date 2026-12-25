@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- 扁平液态玻璃冰蓝渐变底 -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E8F6FF"/>
+      <stop offset="48%" stop-color="#B9E2FF"/>
+      <stop offset="100%" stop-color="#5DB2FF"/>
+    </linearGradient>
+
+    <!-- 顶部柔和液态玻璃高光层 -->
+    <linearGradient id="topGloss" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- 玻璃描边高光 -->
+    <linearGradient id="rimStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#3A96F5" stop-opacity="0.55"/>
+    </linearGradient>
+
+    <!-- 扁平信号柱渐透冰白玻璃 -->
+    <linearGradient id="barGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#E4F4FF" stop-opacity="0.78"/>
+    </linearGradient>
+
+    <!-- 顶部灵动信号光点 -->
+    <linearGradient id="orbGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#7FD0FF"/>
+    </linearGradient>
+
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#1E6FD9" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+
+  <!-- 圆角矩形液态玻璃底座 (iOS Squircle 比例) -->
+  <rect x="28" y="28" width="456" height="456" rx="112" ry="112" fill="url(#bgGrad)" stroke="url(#rimStroke)" stroke-width="6"/>
+
+  <!-- 极简扁平顶部玻璃反光 -->
+  <path d="M140,34 H372 C428,34 474,80 474,136 V218 C370,256 142,256 38,218 V136 C38,80 84,34 140,34 Z" fill="url(#topGloss)"/>
+
+  <!-- 4 根扁平圆角渐高信号柱（冰晶玻璃质感） -->
+  <g filter="url(#softShadow)">
+    <!-- Bar 1 -->
+    <rect x="112" y="294" width="52" height="106" rx="26" ry="26" fill="url(#barGrad)" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="2.5"/>
+    <!-- Bar 2 -->
+    <rect x="190" y="242" width="52" height="158" rx="26" ry="26" fill="url(#barGrad)" stroke="#FFFFFF" stroke-opacity="0.75" stroke-width="2.5"/>
+    <!-- Bar 3 -->
+    <rect x="268" y="190" width="52" height="210" rx="26" ry="26" fill="url(#barGrad)" stroke="#FFFFFF" stroke-opacity="0.82" stroke-width="2.5"/>
+    <!-- Bar 4 -->
+    <rect x="346" y="138" width="52" height="262" rx="26" ry="26" fill="url(#barGrad)" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="2.5"/>
+  </g>
+
+  <!-- 顶部极简 5G 信号悬浮圆点 + 轻盈电波弧 -->
+  <circle cx="138" cy="144" r="24" fill="url(#orbGrad)" stroke="#FFFFFF" stroke-width="3" filter="url(#softShadow)"/>
+  <path d="M178,120 A46,46 0 0,1 196,158" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-opacity="0.88"/>
+  <path d="M206,96 A80,80 0 0,1 232,162" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-opacity="0.62"/>
+</svg>

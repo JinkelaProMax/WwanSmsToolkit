@@ -28,6 +28,7 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
 
     // QMI-over-MBIM 握手测试临时状态
     private IMbnDeviceService? _qmiService;
+    private readonly SemaphoreSlim _qmiTransportLock = new(1, 1);
     private TaskCompletionSource<(int Status, byte[]? Data)>? _qmiOpenTcs;
     private TaskCompletionSource<(int Status, byte[]? Data)>? _qmiCmdTcs;
 
@@ -116,8 +117,10 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
     {
         UnsubscribeEvents();
         try { if (_dsSessionOpen && _basicConnectExtService != null) _basicConnectExtService.CloseCommandSession(out _); } catch { }
+        try { if (_qmiService != null) _qmiService.CloseCommandSession(out _); } catch { }
         _dsSessionOpen = false;
         _basicConnectExtService = null;
+        _qmiService = null;
         _dsManager = null;
         _activeRadio = null;
         _activeRegistration = null;
@@ -328,12 +331,13 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         };
     }
 
-    /// <summary>确保 QMI-over-MBIM 命令会话已打开，并发送一条原始 QMI QMUX 帧</summary>
-    public async Task<byte[]?> SendRawQmiPacketAsync(byte[] qmiPacket, int timeoutMs = 4000)
+    /// <summary>确保 QMI-over-MBIM 命令会话已打开，并发送一条原始 QMI QMUX 帧（线程安全串行化）</summary>
+    public async Task<byte[]?> SendRawQmiPacketAsync(byte[] qmiPacket, int timeoutMs = 6000)
     {
         const string qmiUuid = "{D1A30BC2-F97A-6E43-BF65-C7E24FB0F0D3}";
         if (string.IsNullOrWhiteSpace(Status.InterfaceId)) return null;
 
+        await _qmiTransportLock.WaitAsync();
         try
         {
             var mgr = _dsManager ?? (IMbnDeviceServicesManager)new MbnDeviceServicesManagerClass();
@@ -357,17 +361,44 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
             if (isOpen == 0)
             {
                 _qmiOpenTcs = new TaskCompletionSource<(int, byte[]?)>(TaskCreationOptions.RunContinuationsAsynchronously);
-                if (_qmiService.OpenCommandSession(out _) != 0) return null;
-                if (await Task.WhenAny(_qmiOpenTcs.Task, Task.Delay(timeoutMs)) != _qmiOpenTcs.Task) return null;
+                int openHr = _qmiService.OpenCommandSession(out _);
+                if (openHr != 0)
+                {
+                    _log.Debug($"[QMI-TX] OpenCommandSession 同步失败: hr=0x{openHr:X8}");
+                    return null;
+                }
+                if (await Task.WhenAny(_qmiOpenTcs.Task, Task.Delay(timeoutMs)) != _qmiOpenTcs.Task)
+                {
+                    _log.Debug($"[QMI-TX] OpenCommandSession 超时 ({timeoutMs}ms)");
+                    return null;
+                }
                 var (st, _) = await _qmiOpenTcs.Task;
-                if (st != 0) return null;
+                if (st != 0)
+                {
+                    _log.Debug($"[QMI-TX] OpenCommandSession 回调失败: status=0x{st:X8}");
+                    return null;
+                }
             }
 
             _qmiCmdTcs = new TaskCompletionSource<(int, byte[]?)>(TaskCreationOptions.RunContinuationsAsynchronously);
-            if (_qmiService.SetCommand(1, qmiPacket, out _) != 0) return null;
-            if (await Task.WhenAny(_qmiCmdTcs.Task, Task.Delay(timeoutMs)) != _qmiCmdTcs.Task) return null;
+            int setHr = _qmiService.SetCommand(1, qmiPacket, out _);
+            if (setHr != 0)
+            {
+                _log.Debug($"[QMI-TX] SetCommand 同步失败: hr=0x{setHr:X8}, TX={Convert.ToHexString(qmiPacket, 0, Math.Min(32, qmiPacket.Length))}");
+                return null;
+            }
+            if (await Task.WhenAny(_qmiCmdTcs.Task, Task.Delay(timeoutMs)) != _qmiCmdTcs.Task)
+            {
+                _log.Debug($"[QMI-TX] 等待基带响应超时 ({timeoutMs}ms), TX={Convert.ToHexString(qmiPacket, 0, Math.Min(48, qmiPacket.Length))}");
+                return null;
+            }
             var (cmdSt, data) = await _qmiCmdTcs.Task;
-            return cmdSt == 0 ? data : null;
+            if (cmdSt != 0)
+            {
+                _log.Debug($"[QMI-RX] 基带返回错误 status=0x{cmdSt:X8}, TX={Convert.ToHexString(qmiPacket, 0, Math.Min(32, qmiPacket.Length))}");
+                return null;
+            }
+            return data;
         }
         catch
         {
@@ -377,6 +408,7 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         {
             _qmiOpenTcs = null;
             _qmiCmdTcs = null;
+            _qmiTransportLock.Release();
         }
     }
 
@@ -398,9 +430,18 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
             Status.LteRsrpDbm = snap.LteRsrpDbm;
             Status.LteRsrqDb = snap.LteRsrqDb;
         }
-        if (snap.ServingPci.HasValue) Status.LtePci = snap.ServingPci;
-        if (snap.ServingTac.HasValue) Status.LteTac = snap.ServingTac;
-        if (snap.ServingCellId.HasValue) Status.LteCellId = snap.ServingCellId;
+        if (snap.HasNr)
+        {
+            if (snap.ServingPci.HasValue) Status.NrPci = snap.ServingPci;
+            if (snap.ServingTac.HasValue) Status.NrTac = snap.ServingTac;
+            if (snap.ServingCellId.HasValue) Status.NrNci = snap.ServingCellId;
+        }
+        else
+        {
+            if (snap.ServingPci.HasValue) Status.LtePci = snap.ServingPci;
+            if (snap.ServingTac.HasValue) Status.LteTac = snap.ServingTac;
+            if (snap.ServingCellId.HasValue && snap.ServingCellId.Value <= uint.MaxValue) Status.LteCellId = (uint)snap.ServingCellId.Value;
+        }
 
         UpdateComputedSignalMetrics();
         BuildDeviceLog();

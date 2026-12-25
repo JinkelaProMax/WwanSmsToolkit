@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
@@ -24,6 +25,7 @@ public partial class SettingsWindow : Window
     private void LoadSettingsToUi()
     {
         var s = _app.Settings;
+        ComboLanguage.SelectedIndex = string.Equals(s.Language, "en-US", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         ChkAutoStart.IsChecked = s.AutoStartWithWindows;
         ChkStartMin.IsChecked = s.StartMinimizedToTray;
         ChkHideMin.IsChecked = s.HideWhenMinimized;
@@ -48,6 +50,15 @@ public partial class SettingsWindow : Window
 
         ChkLargeText.IsChecked = s.LargeText;
         ChkLargeRows.IsChecked = s.LargeRows;
+        TxtCustomIcon.Text = string.IsNullOrWhiteSpace(s.CustomIconPath) ? "（使用默认液态玻璃图标）" : s.CustomIconPath;
+        bool hasBg = !string.IsNullOrWhiteSpace(s.CustomBackgroundPath) && File.Exists(s.CustomBackgroundPath);
+        TxtCustomBg.Text = hasBg ? s.CustomBackgroundPath : "（无背景图）";
+        SliderBgOpacity.Value = Math.Clamp(s.BackgroundOpacity * 100.0, 5, 100);
+        SliderBgBlur.Value = Math.Clamp(s.BackgroundBlurRadius, 0, 30);
+        SliderBgOpacity.IsEnabled = hasBg;
+        SliderBgBlur.IsEnabled = hasBg;
+        TxtBgOpacityVal.Text = $"{SliderBgOpacity.Value:0}%";
+        TxtBgBlurVal.Text = $"{SliderBgBlur.Value:0}px";
 
         ChkDeliveryReport.IsChecked = s.RequestDeliveryReport;
         ChkSaveSent.IsChecked = s.SaveSentMessages;
@@ -99,7 +110,11 @@ public partial class SettingsWindow : Window
 
     private void SaveUiToSettings()
     {
-        var s = _app.Settings.Clone();
+        var prev = _app.Settings;
+        var s = prev.Clone();
+        s.Language = ComboLanguage.SelectedIndex == 1 ? "en-US" : "zh-CN";
+        if (!string.Equals(prev.Language, s.Language, StringComparison.OrdinalIgnoreCase))
+            LocalizationService.ApplyLanguage(s.Language);
         s.AutoStartWithWindows = ChkAutoStart.IsChecked == true;
         s.StartMinimizedToTray = ChkStartMin.IsChecked == true;
         s.HideWhenMinimized = ChkHideMin.IsChecked == true;
@@ -124,6 +139,8 @@ public partial class SettingsWindow : Window
 
         s.LargeText = ChkLargeText.IsChecked == true;
         s.LargeRows = ChkLargeRows.IsChecked == true;
+        s.BackgroundOpacity = Math.Round(SliderBgOpacity.Value / 100.0, 2);
+        s.BackgroundBlurRadius = Math.Round(SliderBgBlur.Value, 1);
 
         s.RequestDeliveryReport = ChkDeliveryReport.IsChecked == true;
         s.SaveSentMessages = ChkSaveSent.IsChecked == true;
@@ -144,8 +161,10 @@ public partial class SettingsWindow : Window
             .Select(cb => (string)cb.Tag)
             .ToList();
 
+        bool visualChanged = prev.Theme != s.Theme || prev.Backdrop != s.Backdrop;
         _app.SettingsService.Save(s);
-        WindowBackdropHelper.ApplyGlobal(s.Theme, s.Backdrop);
+        if (visualChanged)
+            WindowBackdropHelper.ApplyGlobal(s.Theme, s.Backdrop);
     }
 
     private void CategoryList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -204,13 +223,90 @@ public partial class SettingsWindow : Window
         try
         {
             string path = _app.DatabaseService.CreateQuickBackup();
-            TxtDbStatusHint.Text = $"已备份至: {path}";
-            MessageBox.Show($"数据库备份成功！\n\n保存路径:\n{path}", "备份完成", MessageBoxButton.OK, MessageBoxImage.Information);
+            TxtDbStatusHint.Text = $"✔ 备份完成，已保存至: {path}";
         }
         catch (Exception ex)
         {
             MessageBox.Show($"备份失败:\n{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    private void BtnPickIcon_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "选择自定义程序图标",
+            Filter = "图标或图片 (*.ico;*.png;*.jpg;*.jpeg)|*.ico;*.png;*.jpg;*.jpeg"
+        };
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            string ext = Path.GetExtension(dlg.FileName).ToLowerInvariant();
+            string dest = Path.Combine(_app.DataDirectory, "custom_icon" + ext);
+            File.Copy(dlg.FileName, dest, overwrite: true);
+            var s = _app.Settings.Clone();
+            s.CustomIconPath = dest;
+            _app.SettingsService.Save(s);
+            TxtCustomIcon.Text = dest;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"设置自定义图标失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void BtnResetIcon_Click(object sender, RoutedEventArgs e)
+    {
+        var s = _app.Settings.Clone();
+        s.CustomIconPath = string.Empty;
+        _app.SettingsService.Save(s);
+        TxtCustomIcon.Text = "（使用默认液态玻璃图标）";
+    }
+
+    private void BtnPickBg_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "选择自定义软件背景图",
+            Filter = "图片文件 (*.png;*.jpg;*.jpeg;*.webp;*.bmp)|*.png;*.jpg;*.jpeg;*.webp;*.bmp"
+        };
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            string ext = Path.GetExtension(dlg.FileName).ToLowerInvariant();
+            string dest = Path.Combine(_app.DataDirectory, "custom_bg" + ext);
+            File.Copy(dlg.FileName, dest, overwrite: true);
+            var s = _app.Settings.Clone();
+            s.CustomBackgroundPath = dest;
+            s.BackgroundOpacity = Math.Round(SliderBgOpacity.Value / 100.0, 2);
+            s.BackgroundBlurRadius = Math.Round(SliderBgBlur.Value, 1);
+            _app.SettingsService.Save(s);
+            TxtCustomBg.Text = dest;
+            SliderBgOpacity.IsEnabled = true;
+            SliderBgBlur.IsEnabled = true;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"设置背景图失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void BtnClearBg_Click(object sender, RoutedEventArgs e)
+    {
+        var s = _app.Settings.Clone();
+        s.CustomBackgroundPath = string.Empty;
+        _app.SettingsService.Save(s);
+        TxtCustomBg.Text = "（无背景图）";
+        SliderBgOpacity.IsEnabled = false;
+        SliderBgBlur.IsEnabled = false;
+    }
+
+    private void SliderBg_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (TxtBgOpacityVal != null) TxtBgOpacityVal.Text = $"{SliderBgOpacity.Value:0}%";
+        if (TxtBgBlurVal != null) TxtBgBlurVal.Text = $"{SliderBgBlur.Value:0}px";
+        if (IsLoaded && _app.MainWindow is MainWindow mw)
+            mw.PreviewBackgroundAdjustment(SliderBgOpacity.Value / 100.0, SliderBgBlur.Value);
     }
 
     private void BtnApply_Click(object sender, RoutedEventArgs e) => SaveUiToSettings();

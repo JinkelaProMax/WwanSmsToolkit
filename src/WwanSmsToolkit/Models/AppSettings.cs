@@ -18,6 +18,7 @@ public enum WindowBackdropPreference
 public class AppSettings
 {
     // 常规
+    public string Language { get; set; } = "zh-CN"; // zh-CN / en-US
     public bool AutoStartWithWindows { get; set; } = true; // 开机默认启动设定
     public bool StartMinimizedToTray { get; set; } = false;
     public bool HideWhenMinimized { get; set; } = true;
@@ -31,6 +32,10 @@ public class AppSettings
     // 外观与现代化特效
     public AppThemePreference Theme { get; set; } = AppThemePreference.System;
     public WindowBackdropPreference Backdrop { get; set; } = WindowBackdropPreference.Mica;
+    public string CustomIconPath { get; set; } = string.Empty;
+    public string CustomBackgroundPath { get; set; } = string.Empty;
+    public double BackgroundOpacity { get; set; } = 0.28;
+    public double BackgroundBlurRadius { get; set; } = 8.0;
 
     // 短信
     public bool RequestDeliveryReport { get; set; } = false;

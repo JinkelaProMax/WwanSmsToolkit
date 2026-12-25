@@ -16,57 +16,65 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- 1. 顶部菜单栏（与原版 MainMenu 对齐） -->
+        <!-- 自定义软件背景图层（底层平铺，支持透明度与高斯模糊） -->
+        <Image x:Name="CustomBgImage" Grid.RowSpan="4" Stretch="UniformToFill" IsHitTestVisible="False"
+               Visibility="Collapsed" Opacity="0.28">
+            <Image.Effect>
+                <BlurEffect x:Name="CustomBgBlur" Radius="8"/>
+            </Image.Effect>
+        </Image>
+
+        <!-- 1. 顶部菜单栏（与原版 MainMenu 对齐，支持中英文动态切换） -->
         <Menu Grid.Row="0" Background="Transparent" Padding="6,2">
-            <MenuItem Header="文件(_F)">
-                <MenuItem Header="新建短信..." Click="BtnNewSms_Click"/>
+            <MenuItem Header="{DynamicResource Menu_File}">
+                <MenuItem Header="{DynamicResource Menu_NewSms}" Click="BtnNewSms_Click"/>
                 <Separator/>
-                <MenuItem Header="导出全部短信 (CSV)..." Click="MenuExportSms_Click"/>
+                <MenuItem Header="{DynamicResource Menu_ExportSmsCsv}" Click="MenuExportSms_Click"/>
                 <Separator/>
-                <MenuItem Header="最小化到托盘" Click="MenuHideToTray_Click"/>
-                <MenuItem Header="退出(_X)" Click="MenuExit_Click"/>
+                <MenuItem Header="{DynamicResource Menu_HideTray}" Click="MenuHideToTray_Click"/>
+                <MenuItem Header="{DynamicResource Menu_Exit}" Click="MenuExit_Click"/>
             </MenuItem>
-            <MenuItem Header="视图(_V)">
-                <MenuItem Header="短信" Click="NavToMessages_Click"/>
-                <MenuItem Header="通讯录" Click="NavToContacts_Click"/>
-                <MenuItem Header="设备状态" Click="NavToStatus_Click"/>
-                <MenuItem Header="设备详情" Click="NavToDevice_Click"/>
-                <MenuItem Header="程序日志" Click="NavToLog_Click"/>
+            <MenuItem Header="{DynamicResource Menu_View}">
+                <MenuItem Header="{DynamicResource Nav_SmsCategories}" Click="NavToMessages_Click"/>
+                <MenuItem Header="{DynamicResource Nav_Contacts}" Click="NavToContacts_Click"/>
+                <MenuItem Header="{DynamicResource Nav_Status}" Click="NavToStatus_Click"/>
+                <MenuItem Header="{DynamicResource Nav_Device}" Click="NavToDevice_Click"/>
+                <MenuItem Header="{DynamicResource Nav_Log}" Click="NavToLog_Click"/>
             </MenuItem>
-            <MenuItem Header="短信(_S)">
-                <MenuItem Header="新建短信..." Click="BtnNewSms_Click"/>
-                <MenuItem Header="回复" Click="BtnReplySms_Click"/>
-                <MenuItem Header="转发" Click="BtnForwardSms_Click"/>
-                <MenuItem Header="标记为未读" Click="BtnMarkUnread_Click"/>
+            <MenuItem Header="{DynamicResource Menu_Sms}">
+                <MenuItem Header="{DynamicResource Menu_NewSms}" Click="BtnNewSms_Click"/>
+                <MenuItem Header="{DynamicResource Tb_Reply}" Click="BtnReplySms_Click"/>
+                <MenuItem Header="{DynamicResource Tb_Forward}" Click="BtnForwardSms_Click"/>
+                <MenuItem Header="标记为未读 / Mark Unread" Click="BtnMarkUnread_Click"/>
                 <Separator/>
-                <MenuItem Header="同步 SIM 短信" Click="BtnSyncSms_Click"/>
-                <MenuItem Header="删除选中短信" Click="BtnDeleteSms_Click"/>
+                <MenuItem Header="{DynamicResource Tb_Sync}" Click="BtnSyncSms_Click"/>
+                <MenuItem Header="{DynamicResource Tb_Delete}" Click="BtnDeleteSms_Click"/>
             </MenuItem>
-            <MenuItem Header="通讯录(_C)">
-                <MenuItem Header="新建联系人..." Click="BtnNewContact_Click"/>
-                <MenuItem Header="导入 CSV..." Click="MenuImportContacts_Click"/>
-                <MenuItem Header="导出 CSV..." Click="MenuExportContacts_Click"/>
+            <MenuItem Header="{DynamicResource Menu_Contacts}">
+                <MenuItem Header="{DynamicResource Contacts_New}" Click="BtnNewContact_Click"/>
+                <MenuItem Header="导入 CSV / Import CSV..." Click="MenuImportContacts_Click"/>
+                <MenuItem Header="导出 CSV / Export CSV..." Click="MenuExportContacts_Click"/>
             </MenuItem>
-            <MenuItem Header="设备与工具(_T)">
-                <MenuItem Header="启动移动宽带接口" Click="BtnConnect_Click"/>
-                <MenuItem Header="停止移动宽带接口" Click="BtnDisconnect_Click"/>
+            <MenuItem Header="{DynamicResource Menu_Tools}">
+                <MenuItem Header="{DynamicResource Menu_Connect}" Click="BtnConnect_Click"/>
+                <MenuItem Header="{DynamicResource Menu_Disconnect}" Click="BtnDisconnect_Click"/>
                 <Separator/>
-                <MenuItem Header="打开射频" Click="MenuRadioOn_Click"/>
-                <MenuItem Header="关闭射频" Click="MenuRadioOff_Click"/>
+                <MenuItem Header="{DynamicResource Menu_RadioOn}" Click="MenuRadioOn_Click"/>
+                <MenuItem Header="{DynamicResource Menu_RadioOff}" Click="MenuRadioOff_Click"/>
                 <Separator/>
-                <MenuItem Header="USSD 会话..." Click="BtnUssd_Click"/>
-                <MenuItem Header="刷新设备信息" Click="BtnRefreshStatus_Click"/>
-                <MenuItem Header="探针: 检测 5G / QMI / AT 底层能力" Click="MenuProbeCapabilities_Click"/>
-                <MenuItem Header="探针: QMI 5G 通道只读握手测试" Click="MenuQmiHandshake_Click"/>
+                <MenuItem Header="{DynamicResource Menu_Ussd}" Click="BtnUssd_Click"/>
+                <MenuItem Header="{DynamicResource Menu_RefreshDevice}" Click="BtnRefreshStatus_Click"/>
+                <MenuItem Header="{DynamicResource Menu_ProbeCap}" Click="MenuProbeCapabilities_Click"/>
+                <MenuItem Header="{DynamicResource Menu_ProbeQmi}" Click="MenuQmiHandshake_Click"/>
                 <Separator/>
-                <MenuItem Header="调试: 模拟接收测试短信" Click="MenuEmulateSms_Click"/>
+                <MenuItem Header="{DynamicResource Menu_EmulateSms}" Click="MenuEmulateSms_Click"/>
             </MenuItem>
-            <MenuItem Header="选项(_O)">
-                <MenuItem Header="程序设置..." Click="BtnSettings_Click"/>
-                <MenuItem x:Name="MenuAlwaysOnTop" Header="总在最前" IsCheckable="True" Click="MenuAlwaysOnTop_Click"/>
+            <MenuItem Header="{DynamicResource Menu_Options}">
+                <MenuItem Header="{DynamicResource Menu_Settings}" Click="BtnSettings_Click"/>
+                <MenuItem x:Name="MenuAlwaysOnTop" Header="{DynamicResource Menu_AlwaysOnTop}" IsCheckable="True" Click="MenuAlwaysOnTop_Click"/>
             </MenuItem>
-            <MenuItem Header="帮助(_H)">
-                <MenuItem Header="关于 WWAN SMS Toolkit..." Click="MenuAbout_Click"/>
+            <MenuItem Header="{DynamicResource Menu_Help}">
+                <MenuItem Header="{DynamicResource Menu_About}" Click="MenuAbout_Click"/>
             </MenuItem>
         </Menu>
 
@@ -74,46 +82,46 @@
         <Border Grid.Row="1" Margin="8,2,8,6" Padding="6,4" Style="{StaticResource CardPanelStyle}">
             <DockPanel LastChildFill="False">
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
-                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnNewSms_Click" ToolTip="新建短信">
+                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnNewSms_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE70F;" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock Text="新建" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource Tb_New}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnReplySms_Click" ToolTip="回复选中短信">
+                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnReplySms_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE97A;" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock Text="回复" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource Tb_Reply}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnForwardSms_Click" ToolTip="转发选中短信">
+                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnForwardSms_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72A;" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock Text="转发" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource Tb_Forward}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnDeleteSms_Click" ToolTip="删除选中短信">
+                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnDeleteSms_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE74D;" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock Text="删除" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource Tb_Delete}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
                     <Separator Margin="6,3"/>
 
-                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnSyncSms_Click" ToolTip="从 WWAN / SIM 卡同步短信">
+                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnSyncSms_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE895;" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock Text="同步短信" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource Tb_Sync}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnConnect_Click" ToolTip="重新连接移动宽带接口">
+                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnConnect_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE701;" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock Text="连接设备" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource Tb_Connect}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnUssd_Click" ToolTip="打开 USSD 会话">
+                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnUssd_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE75F;" VerticalAlignment="Center" Margin="0,0,6,0"/>
                             <TextBlock Text="USSD" VerticalAlignment="Center"/>
@@ -122,10 +130,10 @@
 
                     <Separator Margin="6,3"/>
 
-                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnSettings_Click" ToolTip="程序设置（开机自启 / 外观特效 / 通知）">
+                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnSettings_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE713;" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock Text="设置" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource Tb_Settings}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -133,9 +141,8 @@
                 <!-- 右侧快捷搜索（带占位提示） -->
                 <Grid DockPanel.Dock="Right" Width="230" VerticalAlignment="Center">
                     <TextBox x:Name="SearchBox" VerticalContentAlignment="Center" Padding="8,4,26,4"
-                             ToolTip="搜索号码、联系人或短信正文"
                              TextChanged="SearchBox_TextChanged"/>
-                    <TextBlock Text="搜索号码、联系人或短信..." IsHitTestVisible="False"
+                    <TextBlock Text="{DynamicResource Search_Placeholder}" IsHitTestVisible="False"
                                VerticalAlignment="Center" Margin="10,0,26,0" Opacity="0.45">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -173,7 +180,7 @@
 
                 <Border Grid.Row="0" Padding="6" Style="{StaticResource CardPanelStyle}">
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Text="短信分类" FontWeight="SemiBold" Margin="8,4,8,6" Opacity="0.8"/>
+                        <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Nav_SmsCategories}" FontWeight="SemiBold" Margin="8,4,8,6" Opacity="0.8"/>
                         <ListBox x:Name="FolderNavList" Background="Transparent" BorderThickness="0"
                                  HorizontalContentAlignment="Stretch"
                                  SelectionChanged="FolderNavList_SelectionChanged">
@@ -185,7 +192,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE715;" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="收件箱" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{DynamicResource Nav_Inbox}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <TextBlock x:Name="InboxCountText" Grid.Column="1" Text="0" Opacity="0.65" Margin="8,0,2,0" VerticalAlignment="Center"/>
                                 </Grid>
@@ -198,7 +205,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE724;" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="已发送" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{DynamicResource Nav_Sent}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <TextBlock x:Name="SentCountText" Grid.Column="1" Text="0" Opacity="0.65" Margin="8,0,2,0" VerticalAlignment="Center"/>
                                 </Grid>
@@ -211,7 +218,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE898;" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="发件箱" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{DynamicResource Nav_Outbox}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <TextBlock x:Name="OutboxCountText" Grid.Column="1" Text="0" Opacity="0.65" Margin="8,0,2,0" VerticalAlignment="Center"/>
                                 </Grid>
@@ -224,7 +231,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE70F;" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="草稿箱" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{DynamicResource Nav_Drafts}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <TextBlock x:Name="DraftsCountText" Grid.Column="1" Text="0" Opacity="0.65" Margin="8,0,2,0" VerticalAlignment="Center"/>
                                 </Grid>
@@ -237,7 +244,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8A5;" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="模板" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{DynamicResource Nav_Templates}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <TextBlock x:Name="TemplatesCountText" Grid.Column="1" Text="0" Opacity="0.65" Margin="8,0,2,0" VerticalAlignment="Center"/>
                                 </Grid>
@@ -250,7 +257,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE73E;" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="报告" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{DynamicResource Nav_Reports}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <TextBlock x:Name="ReportsCountText" Grid.Column="1" Text="0" Opacity="0.65" Margin="8,0,2,0" VerticalAlignment="Center"/>
                                 </Grid>
@@ -263,32 +270,32 @@
 
                 <Border Grid.Row="2" Padding="6" Style="{StaticResource CardPanelStyle}">
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Text="功能与扩展" FontWeight="SemiBold" Margin="8,4,8,6" Opacity="0.8"/>
+                        <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Nav_Features}" FontWeight="SemiBold" Margin="8,4,8,6" Opacity="0.8"/>
                         <ListBox x:Name="SectionNavList" Background="Transparent" BorderThickness="0"
                                  HorizontalContentAlignment="Stretch"
                                  SelectionChanged="SectionNavList_SelectionChanged">
                             <ListBoxItem Tag="Status" Padding="8,6">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE9D9;" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="状态" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{DynamicResource Nav_Status}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </ListBoxItem>
                             <ListBoxItem Tag="Device" Padding="8,6">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7F4;" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="设备" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{DynamicResource Nav_Device}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </ListBoxItem>
                             <ListBoxItem Tag="Contacts" Padding="8,6">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE77B;" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="通讯录" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{DynamicResource Nav_Contacts}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </ListBoxItem>
                             <ListBoxItem Tag="Log" Padding="8,6">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE756;" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="程序日志" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{DynamicResource Nav_Log}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </ListBoxItem>
                         </ListBox>
@@ -319,6 +326,7 @@
                                 <TextBlock x:Name="CurrentFolderSummary" Grid.Column="1" Text="0 条短信" Opacity="0.65" VerticalAlignment="Center"/>
                             </Grid>
                             <DataGrid x:Name="SmsDataGrid"
+                                      CellStyle="{StaticResource CenteredDataGridCellStyle}"
                                       AutoGenerateColumns="False"
                                       IsReadOnly="True"
                                       SelectionMode="Single"
@@ -328,6 +336,16 @@
                                       BorderThickness="0"
                                       SelectionChanged="SmsDataGrid_SelectionChanged"
                                       MouseDoubleClick="SmsDataGrid_MouseDoubleClick">
+                                <DataGrid.RowStyle>
+                                    <Style TargetType="DataGridRow">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsUnread}" Value="True">
+                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                <Setter Property="FontSize" Value="14.5"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGrid.RowStyle>
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="72"/>
                                     <DataGridTextColumn Header="时间" Binding="{Binding DisplayTime}" Width="148"/>
@@ -388,7 +406,7 @@
                             <TextBlock Grid.Column="0" Text="WWAN 设备与网络状态" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             <Button Grid.Column="1" Content="刷新状态" Click="BtnRefreshStatus_Click" Padding="12,4"/>
                         </Grid>
-                        <DataGrid x:Name="StatusDataGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                        <DataGrid x:Name="StatusDataGrid" CellStyle="{StaticResource CenteredDataGridCellStyle}" AutoGenerateColumns="False" IsReadOnly="True"
                                   HeadersVisibility="Column" Background="Transparent" BorderThickness="0">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="分类" Binding="{Binding Category}" Width="120"/>
@@ -431,7 +449,7 @@
                                 <Button Content="删除" Click="BtnDeleteContact_Click" Padding="10,4"/>
                             </StackPanel>
                         </Grid>
-                        <DataGrid x:Name="ContactsDataGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                        <DataGrid x:Name="ContactsDataGrid" CellStyle="{StaticResource CenteredDataGridCellStyle}" AutoGenerateColumns="False" IsReadOnly="True"
                                   SelectionMode="Single" HeadersVisibility="Column" Background="Transparent" BorderThickness="0"
                                   MouseDoubleClick="ContactsDataGrid_MouseDoubleClick">
                             <DataGrid.Columns>
@@ -454,9 +472,10 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Text="程序运行日志" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                <CheckBox x:Name="DebugLogCheckBox" Content="调试模式" VerticalAlignment="Center"
+                                <CheckBox x:Name="DebugLogCheckBox" Content="{DynamicResource Log_Debug}" VerticalAlignment="Center"
                                           Margin="0,0,12,0" Checked="DebugLogCheckBox_Changed" Unchecked="DebugLogCheckBox_Changed"/>
-                                <Button Content="清空日志" Click="BtnClearLog_Click" Padding="10,4"/>
+                                <Button Content="复制日志" Click="BtnCopyLog_Click" Margin="0,0,6,0" Padding="10,4"/>
+                                <Button Content="{DynamicResource Log_Clear}" Click="BtnClearLog_Click" Padding="10,4"/>
                             </StackPanel>
                         </Grid>
                         <TextBox x:Name="AppLogBox" IsReadOnly="True" TextWrapping="Wrap"

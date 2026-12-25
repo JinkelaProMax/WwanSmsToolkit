@@ -14,4 +14,5 @@ public interface IWwanHostContext
     NotificationService NotificationService { get; }
     LogService LogService { get; }
     AppSettings Settings { get; }
+    string DataDirectory { get; }
 }

@@ -29,7 +29,7 @@ public class QmiRfSnapshot
     // Cell ID / PCI / TAC
     public uint? ServingPci { get; set; }
     public uint? ServingTac { get; set; }
-    public uint? ServingCellId { get; set; }
+    public ulong? ServingCellId { get; set; }
 
     // WDS / QoS / QCI
     public string Apn { get; set; } = "-";
@@ -48,18 +48,43 @@ public enum PreferredRatMode
     Lte4GOnly
 }
 
+public class QmiSatelliteItem
+{
+    public string System { get; set; } = "-";
+    public ushort SvId { get; set; }
+    public string Status { get; set; } = "-";
+    public string SnrText { get; set; } = "-";
+    public string ElevationText { get; set; } = "-";
+    public string AzimuthText { get; set; } = "-";
+    public double SnrValue { get; set; }
+    public double ElevationDeg { get; set; }
+    public double AzimuthDeg { get; set; }
+    public bool HasAlmanac { get; set; }
+    public bool HasEphemeris { get; set; }
+    public bool UsedInFix { get; set; }
+
+    public string AlmanacMark => HasAlmanac ? "✔" : "-";
+    public string EphemerisMark => HasEphemeris ? "✔" : "-";
+    public string UsedMark => UsedInFix ? "✔" : "-";
+    public System.Windows.Media.ImageSource FlagIcon => Helpers.FlagIconHelper.GetFlagForConstellation(System);
+}
+
 public class QmiGnssFix
 {
     public DateTime Timestamp { get; set; } = DateTime.Now;
-    public string SessionStatus { get; set; } = "搜星中...";
+    public string SessionStatus { get; set; } = "未启动";
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
     public double? AltitudeMeters { get; set; }
+    public double? HeadingDeg { get; set; }
+    public double? SpeedMps { get; set; }
     public double? SpeedKmh { get; set; }
     public double? AccuracyMeters { get; set; }
     public int SatellitesInView { get; set; }
+    public int SatellitesTracked { get; set; }
     public int SatellitesUsed { get; set; }
     public string Constellations { get; set; } = "-";
+    public List<QmiSatelliteItem> Satellites { get; set; } = new();
 }
 
 public class QmiSimSlotInfo
@@ -104,18 +129,105 @@ public class QmiClient
     private ushort _svcTxId = 1;
     private readonly Dictionary<byte, byte> _clientIds = new();
     private readonly QmiGnssFix _latestGnss = new();
+    private readonly HashSet<ushort> _usedSvIds = new();
+    private readonly string? _clientCachePath;
+    private bool _orphansReclaimed;
+    private bool _loggedSvSample;
+    private ushort _lastClientIdError;
+    private volatile bool _gnssActive;
 
+    public ushort LastClientIdError => _lastClientIdError;
     public event Action<QmiGnssFix>? GnssUpdated;
 
-    public QmiClient(MbnWwanService wwan, LogService log)
+    public QmiClient(MbnWwanService wwan, LogService log, string? dataDirectory = null)
     {
         _wwan = wwan;
         _log = log;
+        if (!string.IsNullOrWhiteSpace(dataDirectory))
+            _clientCachePath = Path.Combine(dataDirectory, "qmi_clients.txt");
         _wwan.QmiIndicationReceived += OnQmiIndication;
+    }
+
+    /// <summary>休眠唤醒或重连后清空已失效的 QMI ClientID 缓存</summary>
+    public void ResetSessionCache()
+    {
+        _clientIds.Clear();
+        _orphansReclaimed = false;
+        _lastClientIdError = 0;
+    }
+
+    private void SaveClientIdsCache()
+    {
+        if (string.IsNullOrEmpty(_clientCachePath)) return;
+        try
+        {
+            var lines = _clientIds.Select(kv => $"{kv.Key:X2}={kv.Value:X2}");
+            File.WriteAllLines(_clientCachePath, lines);
+        }
+        catch { }
+    }
+
+    private async Task ReclaimOrphanedClientIdsAsync()
+    {
+        if (_orphansReclaimed) return;
+        _orphansReclaimed = true;
+        if (string.IsNullOrEmpty(_clientCachePath) || !File.Exists(_clientCachePath)) return;
+
+        try
+        {
+            var lines = File.ReadAllLines(_clientCachePath);
+            File.Delete(_clientCachePath);
+            foreach (var line in lines)
+            {
+                var parts = line.Split('=');
+                if (parts.Length == 2 &&
+                    byte.TryParse(parts[0], System.Globalization.NumberStyles.HexNumber, null, out byte svc) &&
+                    byte.TryParse(parts[1], System.Globalization.NumberStyles.HexNumber, null, out byte cid))
+                {
+                    await ReleaseClientIdRawAsync(svc, cid);
+                    _log.Debug($"[QMI-CTL] 已回收上次残留 ClientID: Svc=0x{svc:X2} CID=0x{cid:X2}");
+                }
+            }
+        }
+        catch { }
+    }
+
+    private async Task ReleaseClientIdRawAsync(byte serviceType, byte clientId)
+    {
+        // QMI_CTL_RELEASE_CLIENT_ID (0x0023), TLV 0x01 = [serviceType, clientId]
+        byte tx = ++_ctlTxId;
+        if (tx == 0) tx = ++_ctlTxId;
+        byte[] req = { 0x01, 0x10, 0x00, 0x00, SVC_CTL, 0x00, 0x00, tx, 0x23, 0x00, 0x05, 0x00, 0x01, 0x02, 0x00, serviceType, clientId };
+        await _wwan.SendRawQmiPacketAsync(req, 1500);
+    }
+
+    /// <summary>程序退出时向基带归还所有已申请的 QMI ClientID，防止基带句柄耗尽 (CLIENT_IDS_EXHAUSTED)</summary>
+    public async Task ReleaseAllClientIdsAsync()
+    {
+        if (_clientIds.Count == 0) return;
+        var snapshot = _clientIds.ToList();
+        _clientIds.Clear();
+        foreach (var (svc, cid) in snapshot)
+        {
+            try
+            {
+                await ReleaseClientIdRawAsync(svc, cid);
+                _log.Debug($"[QMI-CTL] 已释放 ClientID: Svc=0x{svc:X2} CID=0x{cid:X2}");
+            }
+            catch { }
+        }
+        try
+        {
+            if (!string.IsNullOrEmpty(_clientCachePath) && File.Exists(_clientCachePath))
+                File.Delete(_clientCachePath);
+        }
+        catch { }
     }
 
     private async Task<byte?> EnsureClientIdAsync(byte serviceType)
     {
+        await ReclaimOrphanedClientIdsAsync();
+
         if (_clientIds.TryGetValue(serviceType, out byte existing))
             return existing;
 
@@ -124,20 +236,36 @@ public class QmiClient
         if (tx == 0) tx = ++_ctlTxId;
         byte[] req = { 0x01, 0x0F, 0x00, 0x00, SVC_CTL, 0x00, 0x00, tx, 0x22, 0x00, 0x04, 0x00, 0x01, 0x01, 0x00, serviceType };
         var resp = await _wwan.SendRawQmiPacketAsync(req);
-        if (resp == null || resp.Length < 12) return null;
+        if (resp == null || resp.Length < 12)
+        {
+            _log.Debug($"[QMI-CTL] GET_CLIENT_ID Svc=0x{serviceType:X2} => NULL (无响应)");
+            return null;
+        }
 
+        ushort errCode = 0;
         foreach (var (t, v) in ParseTlvs(resp, 12))
         {
-            if (t == 0x01 && v.Length >= 2 && v[0] == serviceType)
+            if (t == 0x02 && v.Length >= 4)
+            {
+                errCode = BinaryPrimitives.ReadUInt16LittleEndian(v.AsSpan(2, 2));
+            }
+            else if (t == 0x01 && v.Length >= 2 && v[0] == serviceType)
             {
                 _clientIds[serviceType] = v[1];
+                _lastClientIdError = 0;
+                SaveClientIdsCache();
+                _log.Debug($"[QMI-CTL] GET_CLIENT_ID Svc=0x{serviceType:X2} => CID=0x{v[1]:X2}");
                 return v[1];
             }
         }
+
+        _lastClientIdError = errCode;
+        string errHint = errCode == 0x0005 ? "CLIENT_IDS_EXHAUSTED (基带客户端句柄已耗尽，请开关一次飞行模式或重启电脑释放)" : $"0x{errCode:X4}";
+        _log.Debug($"[QMI-CTL] GET_CLIENT_ID Svc=0x{serviceType:X2} 失败! Err={errHint}");
         return null;
     }
 
-    private async Task<byte[]?> SendServiceRequestAsync(byte serviceType, ushort msgId, byte[]? tlvPayload = null)
+    private async Task<byte[]?> SendServiceRequestAsync(byte serviceType, ushort msgId, byte[]? tlvPayload = null, int timeoutMs = 6000)
     {
         byte? cid = await EnsureClientIdAsync(serviceType);
         if (cid == null) return null;
@@ -161,7 +289,18 @@ public class QmiClient
         if (tlvPayload != null && payloadLen > 0)
             Buffer.BlockCopy(tlvPayload, 0, pkt, 13, payloadLen);
 
-        return await _wwan.SendRawQmiPacketAsync(pkt);
+        var resp = await _wwan.SendRawQmiPacketAsync(pkt, timeoutMs);
+        if (_log.DebugEnabled)
+        {
+            if (resp == null)
+                _log.Debug($"[QMI] Svc=0x{serviceType:X2} Msg=0x{msgId:X4} => NULL (超时/失败)");
+            else
+            {
+                var tlvs = string.Join(", ", ParseTlvs(resp, 13).Select(x => $"0x{x.Type:X2}({x.Value.Length}B)"));
+                _log.Debug($"[QMI] Svc=0x{serviceType:X2} Msg=0x{msgId:X4} => {resp.Length}B | TLVs=[{tlvs}] | Head={Convert.ToHexString(resp, 0, Math.Min(48, resp.Length))}");
+            }
+        }
+        return resp;
     }
 
     public async Task<QmiRfSnapshot?> QueryFullSnapshotAsync()
@@ -255,10 +394,16 @@ public class QmiClient
 
             if (resetAllBands)
             {
-                // 恢复默认全频段掩码
-                WriteTlvU64(ms, 0x15, 0xFFFFFFFFFFFFFFFFUL); // LTE Band Pref
-                WriteNrBandMaskTlv(ms, 0x28, null, allEnabled: true); // NR5G SA
-                WriteNrBandMaskTlv(ms, 0x29, null, allEnabled: true); // NR5G NSA
+                // 优先读取基带实际硬件支持的 LTE / NR5G 频段能力，避免全 0xFF 触发基带 0x0003 (INTERNAL) 拒绝
+                var (hwLteMask, hwNrBands) = await QueryHardwareBandCapabilitiesInternalAsync();
+                ulong lteResetMask = hwLteMask != 0 ? hwLteMask : 0x000001E0BBFFFFFFUL;
+                var nrResetBands = hwNrBands.Count > 0
+                    ? hwNrBands
+                    : new List<int> { 1, 2, 3, 5, 7, 8, 12, 20, 25, 28, 38, 40, 41, 48, 66, 71, 77, 78, 79 };
+
+                WriteTlvU64(ms, 0x15, lteResetMask);
+                WriteNrBandMaskTlv(ms, 0x2F, nrResetBands, allEnabled: false); // NR5G SA Band Pref
+                WriteNrBandMaskTlv(ms, 0x30, nrResetBands, allEnabled: false); // NR5G NSA Band Pref
             }
             else
             {
@@ -273,15 +418,62 @@ public class QmiClient
 
                 if (nrBands != null && nrBands.Count > 0)
                 {
-                    WriteNrBandMaskTlv(ms, 0x28, nrBands, allEnabled: false); // NR5G SA
-                    WriteNrBandMaskTlv(ms, 0x29, nrBands, allEnabled: false); // NR5G NSA
+                    // libqmi qmi-service-nas.json 标准：TLV 0x2F = NR5G SA Band Pref (64B), TLV 0x30 = NR5G NSA Band Pref (64B)
+                    WriteNrBandMaskTlv(ms, 0x2F, nrBands, allEnabled: false);
+                    WriteNrBandMaskTlv(ms, 0x30, nrBands, allEnabled: false);
                 }
             }
 
-            // QMI_NAS_SET_SYSTEM_SELECTION_PREFERENCE (0x0033)
-            var resp = await SendServiceRequestAsync(SVC_NAS, 0x0033, ms.ToArray());
+            // QMI_NAS_SET_SYSTEM_SELECTION_PREFERENCE (0x0033)，切频时基带响应较慢，给 10 秒超时
+            var resp = await SendServiceRequestAsync(SVC_NAS, 0x0033, ms.ToArray(), timeoutMs: 10000);
+
+            bool nrRejected = false;
+            if (resp != null && resp.Length >= 13 && (resetAllBands || (nrBands != null && nrBands.Count > 0)))
+            {
+                foreach (var (t, v) in ParseTlvs(resp, 13))
+                {
+                    if (t == 0x02 && v.Length >= 4)
+                    {
+                        ushort res = BinaryPrimitives.ReadUInt16LittleEndian(v.AsSpan(0, 2));
+                        ushort err = BinaryPrimitives.ReadUInt16LittleEndian(v.AsSpan(2, 2));
+                        if (res != 0 && (err == 0x0001 || err == 0x0003 || err == 0x0030 || err == 0x004A))
+                            nrRejected = true;
+                    }
+                }
+            }
+
+            // 若附带 NR5G 64B TLV 导致固件不识别/拒绝，自动回退为仅下发制式 + LTE 频段重试
+            if ((resp == null || resp.Length < 13 || nrRejected) && (resetAllBands || (nrBands != null && nrBands.Count > 0)))
+            {
+                using var fallbackMs = new MemoryStream();
+                WriteTlvU16(fallbackMs, 0x11, modePref);
+                fallbackMs.Write(new byte[] { 0x17, 0x01, 0x00, 0x01 });
+                if (!resetAllBands && lteBands != null && lteBands.Count > 0)
+                {
+                    ulong lteMask = 0;
+                    foreach (int b in lteBands)
+                        if (b >= 1 && b <= 64) lteMask |= 1UL << (b - 1);
+                    if (lteMask != 0) WriteTlvU64(fallbackMs, 0x15, lteMask);
+                }
+                resp = await SendServiceRequestAsync(SVC_NAS, 0x0033, fallbackMs.ToArray(), timeoutMs: 10000);
+                if (resp != null && resp.Length >= 13)
+                {
+                    foreach (var (t, v) in ParseTlvs(resp, 13))
+                    {
+                        if (t == 0x02 && v.Length >= 4 && BinaryPrimitives.ReadUInt16LittleEndian(v.AsSpan(0, 2)) == 0)
+                            return (true, resetAllBands
+                                ? "已恢复自动制式与全频段默认配置。"
+                                : "制式/LTE 频段已下发（当前 OEM 固件不支持通过 TLV 0x2F/0x30 修改 NR5G 频段掩码，已自动跳过 NR 掩码）。");
+                    }
+                }
+            }
+
             if (resp == null || resp.Length < 13)
-                return (false, "未收到基带响应（会话可能已超时）。");
+            {
+                if (_lastClientIdError == 0x0005)
+                    return (false, "基带 QMI NAS 客户端 ID 已耗尽 (0x0005 CLIENT_IDS_EXHAUSTED)。请开关一次“飞行模式”或重启电脑释放旧版残留句柄（本版本退出时已自动回收，不会再耗尽）。");
+                return (false, "未收到基带响应（超时 10s）。当前戴尔 OEM 固件可能拦截了 QMI_NAS_SET_SYSTEM_SELECTION_PREFERENCE 指令。");
+            }
 
             foreach (var (t, v) in ParseTlvs(resp, 13))
             {
@@ -304,6 +496,36 @@ public class QmiClient
         {
             _gate.Release();
         }
+    }
+
+    private async Task<(ulong LteMask, List<int> NrBands)> QueryHardwareBandCapabilitiesInternalAsync()
+    {
+        ulong lteMask = 0;
+        var nrBands = new List<int>();
+        try
+        {
+            // QMI_DMS_GET_BAND_CAPABILITIES (0x0045)
+            var resp = await SendServiceRequestAsync(SVC_DMS, 0x0045, timeoutMs: 3000);
+            if (resp != null && resp.Length >= 13)
+            {
+                foreach (var (t, v) in ParseTlvs(resp, 13))
+                {
+                    if (t == 0x10 && v.Length >= 8) // LTE Band Capability (uint64)
+                        lteMask = BinaryPrimitives.ReadUInt64LittleEndian(v.AsSpan(0, 8));
+                    else if (t == 0x13 && v.Length >= 2) // NR5G Band Capability (uint16 count + count * uint16 band)
+                    {
+                        int count = BinaryPrimitives.ReadUInt16LittleEndian(v.AsSpan(0, 2));
+                        for (int i = 0; i < count && 2 + i * 2 + 2 <= v.Length; i++)
+                        {
+                            ushort b = BinaryPrimitives.ReadUInt16LittleEndian(v.AsSpan(2 + i * 2, 2));
+                            if (b >= 1 && b <= 512) nrBands.Add(b);
+                        }
+                    }
+                }
+            }
+        }
+        catch { }
+        return (lteMask, nrBands);
     }
 
     private static void ParseNasSignalInfo(byte[] resp, QmiRfSnapshot snap, StringBuilder diag)
@@ -381,7 +603,7 @@ public class QmiClient
                     }
                 }
             }
-            else if (t == 0x12 && v.Length >= 1) // Extended RF Band Info List (32-bit channel for NR-ARFCN!)
+            else if (t == 0x11 && v.Length >= 1) // Extended RF Band Info List (32-bit channel for NR-ARFCN!)
             {
                 int count = v[0];
                 int pos = 1;
@@ -395,18 +617,18 @@ public class QmiClient
                     if (rat == 0x08)
                     {
                         snap.HasLte = true;
-                        snap.LteBand = MapQmiLteBand(bandClass);
                         snap.LteEarfcn = channel;
+                        snap.LteBand = channel > 0 ? MbimCellParser.EarfcnToLteBand(channel) : MapQmiLteBand(bandClass);
                     }
                     else if (rat == 0x0C)
                     {
                         snap.HasNr = true;
-                        snap.NrBand = MapQmiNrBand(bandClass);
                         snap.NrArfcn = channel;
+                        snap.NrBand = channel > 0 ? MbimCellParser.NrArfcnToBand(channel) : MapQmiNrBand(bandClass);
                     }
                 }
             }
-            else if (t == 0x11 && v.Length >= 1) // Bandwidth List
+            else if (t == 0x12 && v.Length >= 1) // Bandwidth List (count[1] + rat[1] + bw[4])
             {
                 int count = v[0];
                 int pos = 1;
@@ -434,6 +656,29 @@ public class QmiClient
                 snap.ServingCellId = BinaryPrimitives.ReadUInt32LittleEndian(v.AsSpan(6, 4));
                 snap.ServingPci = BinaryPrimitives.ReadUInt16LittleEndian(v.AsSpan(12, 2));
             }
+            // TLV 0x2E: NR5G ARFCN (uint32)
+            else if (t == 0x2E && v.Length >= 4)
+            {
+                uint arfcn = BinaryPrimitives.ReadUInt32LittleEndian(v.AsSpan(0, 4));
+                if (arfcn > 0)
+                {
+                    snap.HasNr = true;
+                    snap.NrArfcn = arfcn;
+                    if (string.IsNullOrEmpty(snap.NrBand) || snap.NrBand.StartsWith("NR-Band"))
+                        snap.NrBand = MbimCellParser.NrArfcnToBand(arfcn);
+                }
+            }
+            // TLV 0x2F: NR5G Serving Cell Info (plmn[3], tac[3], nci[8], pci[2], rsrp[2], ...)
+            else if (t == 0x2F && v.Length >= 16)
+            {
+                snap.HasNr = true;
+                uint tac24 = (uint)(v[3] | (v[4] << 8) | (v[5] << 16));
+                ulong nci = BinaryPrimitives.ReadUInt64LittleEndian(v.AsSpan(6, 8));
+                ushort pci = BinaryPrimitives.ReadUInt16LittleEndian(v.AsSpan(14, 2));
+                if (tac24 > 0 && tac24 != 0xFFFFFF) snap.ServingTac = tac24;
+                if (nci > 0 && nci != ulong.MaxValue) snap.ServingCellId = nci;
+                if (pci <= 1007) snap.ServingPci = pci;
+            }
         }
     }
 
@@ -445,9 +690,40 @@ public class QmiClient
             {
                 uint maxTxBps = BinaryPrimitives.ReadUInt32LittleEndian(v.AsSpan(8, 4));
                 uint maxRxBps = BinaryPrimitives.ReadUInt32LittleEndian(v.AsSpan(12, 4));
-                snap.MaxTxMbps = Math.Round(maxTxBps / 1_000_000.0, 1);
-                snap.MaxRxMbps = Math.Round(maxRxBps / 1_000_000.0, 1);
+                if (maxTxBps > 0) snap.MaxTxMbps = Math.Round(maxTxBps / 1_000_000.0, 1);
+                if (maxRxBps > 0) snap.MaxRxMbps = Math.Round(maxRxBps / 1_000_000.0, 1);
             }
+            else if (t == 0x10 && v.Length >= 36) // 5G 64-bit Channel Rate Ex
+            {
+                ulong maxTxBps = BinaryPrimitives.ReadUInt64LittleEndian(v.AsSpan(20, 8));
+                ulong maxRxBps = BinaryPrimitives.ReadUInt64LittleEndian(v.AsSpan(28, 8));
+                if (maxTxBps > 0 && maxTxBps < 100_000_000_000UL) snap.MaxTxMbps = Math.Round(maxTxBps / 1_000_000.0, 1);
+                if (maxRxBps > 0 && maxRxBps < 100_000_000_000UL) snap.MaxRxMbps = Math.Round(maxRxBps / 1_000_000.0, 1);
+            }
+        }
+
+        // 若 QMI WDS 未绑定多路复用数据口导致返回 0，自动回退读取 Windows WWAN 网卡真实链路协商速率
+        if ((!snap.MaxRxMbps.HasValue || snap.MaxRxMbps.Value <= 0) && (!snap.MaxTxMbps.HasValue || snap.MaxTxMbps.Value <= 0))
+        {
+            try
+            {
+                foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+                    bool isWwan = ni.NetworkInterfaceType is System.Net.NetworkInformation.NetworkInterfaceType.Wwanpp
+                                                          or System.Net.NetworkInformation.NetworkInterfaceType.Wwanpp2
+                               || ni.Description.Contains("Snapdragon", StringComparison.OrdinalIgnoreCase)
+                               || ni.Description.Contains("DW59", StringComparison.OrdinalIgnoreCase)
+                               || ni.Description.Contains("Mobile Broadband", StringComparison.OrdinalIgnoreCase)
+                               || ni.Description.Contains("WWAN", StringComparison.OrdinalIgnoreCase);
+                    if (isWwan && ni.Speed > 0)
+                    {
+                        snap.MaxRxMbps = Math.Round(ni.Speed / 1_000_000.0, 1);
+                        break;
+                    }
+                }
+            }
+            catch { }
         }
     }
 
@@ -552,6 +828,13 @@ public class QmiClient
         10 => "100 MHz",
         11 => "200 MHz",
         12 => "400 MHz",
+        13 => "25 MHz",
+        14 => "30 MHz",
+        15 => "70 MHz",
+        16 => "90 MHz",
+        17 => "100 MHz",
+        18 => "200 MHz",
+        19 => "400 MHz",
         _ => string.Empty
     };
 
@@ -562,22 +845,33 @@ public class QmiClient
         await _gate.WaitAsync();
         try
         {
-            // 1. QMI_LOC_REG_EVENTS (0x0021): TLV 0x01 Event Mask (uint64) = 0x05 (Position + GNSS SV Info)
+            // 0. QMI_LOC_SET_OPERATION_MODE (0x004A): TLV 0x01 = 1 (eQMI_LOC_OPER_MODE_DEFAULT: 启用 GNSS + A-GPS 加速)
+            // 注意：之前误写为 5 (CELL_ID 仅基站模式)，导致不启动卫星搜索！
+            byte[] opModeTlv = { 0x01, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00 };
+            await SendServiceRequestAsync(SVC_LOC, 0x004A, opModeTlv);
+
+            // 1. QMI_LOC_REG_EVENTS (0x0021): TLV 0x01 Event Mask (uint64) = 0x03 (bit0=PositionReport | bit1=GnssSatelliteInfo)
             using (var ms = new MemoryStream())
             {
-                WriteTlvU64(ms, 0x01, 0x0000000000000005UL);
+                WriteTlvU64(ms, 0x01, 0x0000000000000003UL);
                 await SendServiceRequestAsync(SVC_LOC, 0x0021, ms.ToArray());
             }
 
-            // 2. QMI_LOC_START (0x0022): TLV 0x01 SessionId=1, TLV 0x10 FixRecurrence=1(Periodic), TLV 0x13 MinInterval=1000ms
+            // 2. QMI_LOC_START (0x0022):
+            //    TLV 0x01 SessionId=1, TLV 0x10 FixRecurrence=1(Periodic),
+            //    TLV 0x11 HorizontalAccuracy=3(HIGH), TLV 0x12 IntermediateReportState=1(ON 立即上报搜星进度),
+            //    TLV 0x13 MinInterval=1000ms
             using var startMs = new MemoryStream();
-            startMs.Write(new byte[] { 0x01, 0x01, 0x00, 0x01 }); // SessionId = 1
+            startMs.Write(new byte[] { 0x01, 0x01, 0x00, 0x01 });                   // SessionId = 1
             startMs.Write(new byte[] { 0x10, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00 }); // Periodic
+            startMs.Write(new byte[] { 0x11, 0x04, 0x00, 0x03, 0x00, 0x00, 0x00 }); // High Accuracy
+            startMs.Write(new byte[] { 0x12, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00 }); // Intermediate Report ON
             startMs.Write(new byte[] { 0x13, 0x04, 0x00, 0xE8, 0x03, 0x00, 0x00 }); // 1000ms
             var resp = await SendServiceRequestAsync(SVC_LOC, 0x0022, startMs.ToArray());
             if (resp == null || resp.Length < 13)
                 return (false, "启动 GNSS 失败（未收到 QMI LOC 响应）。");
 
+            _gnssActive = true;
             _latestGnss.SessionStatus = "正在搜星定位（室内建议靠近窗边）...";
             GnssUpdated?.Invoke(_latestGnss);
             return (true, "硬件 GNSS (GPS/北斗) 定位已启动，正在等待卫星信号...");
@@ -594,11 +888,20 @@ public class QmiClient
 
     public async Task StopGnssAsync()
     {
+        _gnssActive = false; // 立即屏蔽后续系统广播，防止关闭后 UI 继续刷新
         await _gate.WaitAsync();
         try
         {
-            byte[] stopTlv = { 0x01, 0x01, 0x00, 0x01 }; // SessionId = 1
+            byte[] stopTlv = { 0x01, 0x01, 0x00, 0x01 }; // QMI_LOC_STOP (SessionId = 1)
             await SendServiceRequestAsync(SVC_LOC, 0x0023, stopTlv);
+
+            // 彻底退订 QMI_LOC 事件广播 (Event Mask = 0)
+            using (var ms = new MemoryStream())
+            {
+                WriteTlvU64(ms, 0x01, 0UL);
+                await SendServiceRequestAsync(SVC_LOC, 0x0021, ms.ToArray());
+            }
+
             _latestGnss.SessionStatus = "已停止定位";
             GnssUpdated?.Invoke(_latestGnss);
         }
@@ -608,6 +911,14 @@ public class QmiClient
 
     private void OnQmiIndication(byte[] pkt)
     {
+        if (pkt.Length >= 13 && _log.DebugEnabled)
+        {
+            byte indSvc = pkt[4];
+            ushort indMsg = BinaryPrimitives.ReadUInt16LittleEndian(pkt.AsSpan(9, 2));
+            var indTlvs = string.Join(", ", ParseTlvs(pkt, 13).Select(x => $"0x{x.Type:X2}({x.Value.Length}B)"));
+            _log.Debug($"[QMI-IND] Svc=0x{indSvc:X2} Msg=0x{indMsg:X4} Len={pkt.Length}B Active={_gnssActive} | TLVs=[{indTlvs}]");
+        }
+        if (!_gnssActive) return;
         try
         {
             // QMUX(6B): TF(1), Len(2), CtlFlags(1), SvcType(1), ClientId(1) + SDU(7B): Flags(1), Tx(2), MsgId(2), TlvLen(2)
@@ -637,43 +948,163 @@ public class QmiClient
                         _latestGnss.Longitude = BitConverter.ToDouble(v, 0);
                     else if (t == 0x12 && v.Length >= 4) // Horizontal circular uncertainty (float m)
                         _latestGnss.AccuracyMeters = Math.Round(BitConverter.ToSingle(v, 0), 1);
-                    else if (t == 0x16 && v.Length >= 4) // Altitude wrt Ellipsoid (float m)
-                        _latestGnss.AltitudeMeters = Math.Round(BitConverter.ToSingle(v, 0), 1);
-                    else if (t == 0x19 && v.Length >= 4) // Speed horizontal (float m/s)
-                        _latestGnss.SpeedKmh = Math.Round(BitConverter.ToSingle(v, 0) * 3.6, 1);
+                    else if (t == 0x18 && v.Length >= 4) // speedHorizontal (float m/s)
+                    {
+                        float mps = BitConverter.ToSingle(v, 0);
+                        if (!float.IsNaN(mps) && mps >= 0 && mps < 500)
+                        {
+                            _latestGnss.SpeedMps = Math.Round(mps, 2);
+                            _latestGnss.SpeedKmh = Math.Round(mps * 3.6, 1);
+                        }
+                    }
+                    else if (t == 0x1A && v.Length >= 4) // altitudeWrtEllipsoid (float m)
+                    {
+                        float alt = BitConverter.ToSingle(v, 0);
+                        if (!float.IsNaN(alt) && alt > -500 && alt < 20000 && !_latestGnss.AltitudeMeters.HasValue)
+                            _latestGnss.AltitudeMeters = Math.Round(alt, 1);
+                    }
+                    else if (t == 0x1B && v.Length >= 4) // altitudeWrtMeanSeaLevel (float m, 优先显示海拔高度)
+                    {
+                        float alt = BitConverter.ToSingle(v, 0);
+                        if (!float.IsNaN(alt) && alt > -500 && alt < 20000)
+                            _latestGnss.AltitudeMeters = Math.Round(alt, 1);
+                    }
+                    else if (t == 0x20 && v.Length >= 4) // heading (float deg)
+                    {
+                        float hdg = BitConverter.ToSingle(v, 0);
+                        if (!float.IsNaN(hdg) && hdg >= 0 && hdg <= 360)
+                            _latestGnss.HeadingDeg = Math.Round(hdg, 2);
+                    }
+                    else if (t == 0x2C && v.Length >= 1) // gnssSvUsedList (1B count + count * uint16 SVID)
+                    {
+                        int usedCount = v[0];
+                        _usedSvIds.Clear();
+                        for (int i = 0; i < usedCount && 1 + i * 2 + 2 <= v.Length; i++)
+                            _usedSvIds.Add(BinaryPrimitives.ReadUInt16LittleEndian(v.AsSpan(1 + i * 2, 2)));
+                        _latestGnss.SatellitesUsed = usedCount;
+                    }
                 }
                 _latestGnss.Timestamp = DateTime.Now;
                 GnssUpdated?.Invoke(_latestGnss);
             }
             else if (msgId == 0x0025) // QMI_LOC_EVENT_GNSS_SV_INFO_IND
             {
-                foreach (var (t, v) in ParseTlvs(pkt, 13))
+                var tlvs = ParseTlvs(pkt, 13).ToList();
+
+                // 可选 TLV 0x13: basebandCnoList (1B count + count * 4B float dB-Hz)
+                float[]? cnoList = null;
+                foreach (var (t, v) in tlvs)
                 {
-                    if (t == 0x10 && v.Length >= 1)
+                    if (t == 0x13 && v.Length >= 1)
+                    {
+                        int c = v[0];
+                        if (1 + c * 4 <= v.Length)
+                        {
+                            cnoList = new float[c];
+                            for (int i = 0; i < c; i++)
+                                cnoList[i] = BitConverter.ToSingle(v, 1 + i * 4);
+                        }
+                    }
+                }
+
+                foreach (var (t, v) in tlvs)
+                {
+                    // 兼容传统 TLV 0x10 (28B/颗) 与 X62/新固件 TLV 0x11 (29B/颗)
+                    if ((t == 0x10 || t == 0x11) && v.Length >= 1)
                     {
                         int count = v[0];
-                        int used = 0;
-                        var systems = new HashSet<string>();
-                        int pos = 1;
-                        // 每颗卫星结构体约 29 字节（validMask[4], system[4], svId[2], health[1], svStatus[4]...）
-                        for (int i = 0; i < count && pos + 15 <= v.Length; i++)
+                        if (count <= 0) continue;
+
+                        if (t == 0x11 && _log.DebugEnabled && !_loggedSvSample)
                         {
+                            _loggedSvSample = true;
+                            _log.Debug($"[QMI-SV] TLV 0x11 count={count} len={v.Length} stride={(v.Length - 1) / count} | Sample={Convert.ToHexString(v, 0, Math.Min(64, v.Length))}");
+                        }
+
+                        int stride = (v.Length - 1) / count;
+                        if (stride < 28) continue;
+
+                        int tracked = 0;
+                        int usedInList = 0;
+                        var systems = new HashSet<string>();
+                        var satList = new List<QmiSatelliteItem>();
+                        int pos = 1;
+
+                        for (int i = 0; i < count && pos + 28 <= v.Length; i++)
+                        {
+                            uint validMask = BinaryPrimitives.ReadUInt32LittleEndian(v.AsSpan(pos, 4));
                             uint sys = BinaryPrimitives.ReadUInt32LittleEndian(v.AsSpan(pos + 4, 4));
+                            ushort svId = BinaryPrimitives.ReadUInt16LittleEndian(v.AsSpan(pos + 8, 2));
                             uint svStatus = BinaryPrimitives.ReadUInt32LittleEndian(v.AsSpan(pos + 11, 4));
-                            if (svStatus == 3) used++; // eQMI_LOC_SV_STATUS_TRACK
-                            systems.Add(sys switch
+                            byte svInfoMask = v[pos + 15];
+                            float elev = BitConverter.ToSingle(v, pos + 16);
+                            float azim = BitConverter.ToSingle(v, pos + 20);
+                            float snr = BitConverter.ToSingle(v, pos + 24);
+                            if ((snr <= 0 || snr > 99) && cnoList != null && i < cnoList.Length && cnoList[i] > 0 && cnoList[i] < 99)
+                                snr = cnoList[i];
+
+                            bool hasEph = (svInfoMask & 0x01) != 0;
+                            bool hasAlm = (svInfoMask & 0x02) != 0;
+                            bool used = _usedSvIds.Contains(svId) || (svInfoMask & 0x04) != 0;
+                            bool isTracked = svStatus == 3 || snr > 0.5f;
+                            if (isTracked) tracked++;
+                            if (used) usedInList++;
+
+                            // 结合标准 SVID 号段与 QMI LOC 枚举，精确识别所属星座
+                            string sysName = svId switch
                             {
-                                1 => "GPS",
-                                2 => "GLONASS",
-                                3 => "Galileo",
-                                4 => "北斗",
-                                5 => "QZSS",
-                                _ => "GNSS"
+                                >= 201 and <= 263 => "北斗",
+                                >= 301 and <= 336 => "Galileo",
+                                >= 193 and <= 200 => "QZSS",
+                                >= 65 and <= 96 => "GLONASS",
+                                >= 401 and <= 414 => "NavIC",
+                                >= 120 and <= 158 => "SBAS",
+                                _ => sys switch
+                                {
+                                    1 => "GPS",
+                                    2 => "Galileo",
+                                    3 => "SBAS",
+                                    4 => "北斗",
+                                    5 => "GLONASS",
+                                    6 => "北斗",
+                                    7 => "QZSS",
+                                    8 => "NavIC",
+                                    _ => $"GNSS({sys})"
+                                }
+                            };
+                            systems.Add(sysName);
+
+                            string stText = used ? "★ 使用中" :
+                                            svStatus == 3 ? "● 跟踪中" :
+                                            svStatus == 2 ? "○ 搜索中" : "空闲";
+
+                            bool elevOk = !float.IsNaN(elev) && elev >= 0 && elev <= 90 && ((validMask & 0x20) != 0 || elev > 0);
+                            bool azimOk = !float.IsNaN(azim) && azim >= 0 && azim <= 360 && ((validMask & 0x40) != 0 || azim > 0);
+                            double validElev = elevOk ? elev : 0;
+                            double validAzim = azimOk ? azim : 0;
+
+                            satList.Add(new QmiSatelliteItem
+                            {
+                                System = sysName,
+                                SvId = svId,
+                                Status = stText,
+                                SnrValue = !float.IsNaN(snr) && snr > 0 && snr < 100 ? snr : 0,
+                                SnrText = !float.IsNaN(snr) && snr > 0 && snr < 100 ? $"{snr:0.0}" : "-",
+                                ElevationDeg = validElev,
+                                AzimuthDeg = validAzim,
+                                ElevationText = elevOk ? $"{validElev:0}°" : "-",
+                                AzimuthText = azimOk ? $"{validAzim:0}°" : "-",
+                                HasAlmanac = hasAlm,
+                                HasEphemeris = hasEph,
+                                UsedInFix = used
                             });
-                            pos += 29;
+
+                            pos += stride;
                         }
                         _latestGnss.SatellitesInView = count;
-                        _latestGnss.SatellitesUsed = used;
+                        _latestGnss.SatellitesTracked = tracked;
+                        if (usedInList > 0) _latestGnss.SatellitesUsed = usedInList;
+                        _latestGnss.Satellites = satList.OrderByDescending(s => s.UsedInFix).ThenByDescending(s => s.SnrValue).ToList();
                         if (systems.Count > 0)
                             _latestGnss.Constellations = string.Join(" / ", systems);
                     }
@@ -837,18 +1268,31 @@ public class QmiClient
         try
         {
             // QMI_UIM_SWITCH_SLOT (0x0048): TLV 0x01 LogicalSlot(1B)=1, TLV 0x02 PhysicalSlot(4B)=slot
+            // 切槽涉及 UICC 断电重枚举，给予 10 秒超时
             byte[] tlv = { 0x01, 0x01, 0x00, 0x01, 0x02, 0x04, 0x00, (byte)physicalSlotNumber, 0x00, 0x00, 0x00 };
-            var resp = await SendServiceRequestAsync(SVC_UIM, 0x0048, tlv);
-            if (resp == null || resp.Length < 13) return (false, "未收到 UIM 卡槽切换响应。");
+            var resp = await SendServiceRequestAsync(SVC_UIM, 0x0048, tlv, timeoutMs: 10000);
+            if (resp == null || resp.Length < 13)
+                return (false, "未收到 UIM 卡槽切换响应（超时 10s）。若目标卡槽未启用 eSIM 或戴尔固件由 Windows 管理卡槽，请在 Windows「设置 → 网络和 Internet → 手机网络」中切换 SIM/eSIM。");
+
             foreach (var (t, v) in ParseTlvs(resp, 13))
             {
                 if (t == 0x02 && v.Length >= 4)
                 {
                     ushort res = BinaryPrimitives.ReadUInt16LittleEndian(v.AsSpan(0, 2));
                     ushort err = BinaryPrimitives.ReadUInt16LittleEndian(v.AsSpan(2, 2));
-                    return res == 0
-                        ? (true, $"已下发切换至卡槽 {physicalSlotNumber}，请等待数秒重新注网。")
-                        : (false, $"切换卡槽被拒绝 (QMI Error=0x{err:X4})。");
+                    if (res == 0)
+                        return (true, $"✔ 已下发切换至卡槽 {physicalSlotNumber}，请等待数秒重新注网。");
+
+                    string errText = err switch
+                    {
+                        0x001A => "NO_EFFECT (当前已经处于该卡槽)",
+                        0x0047 => "INVALID_QMI_CMD (0x0047: X62 固件由 Windows 系统接管 eSIM 切槽，或卡槽 2 未写入 eSIM 配置文件；请在 Windows「设置 → 手机网络」中切换)",
+                        0x004A => "NOT_SUPPORTED (当前固件不支持通过 QMI 切槽，请用 Windows 系统手机网络设置切换)",
+                        0x0003 => "INTERNAL (目标卡槽无实体卡或无已下载的 eSIM 配置文件)",
+                        0x0030 => "INVALID_ARG (卡槽编号无效)",
+                        _ => $"QMI Error=0x{err:X4}"
+                    };
+                    return (false, $"切换卡槽被拒绝: {errText}");
                 }
             }
             return (true, $"已请求切换至卡槽 {physicalSlotNumber}。");
