@@ -50,9 +50,11 @@ public partial class SettingsWindow : Window
 
         ChkLargeText.IsChecked = s.LargeText;
         ChkLargeRows.IsChecked = s.LargeRows;
-        TxtCustomIcon.Text = string.IsNullOrWhiteSpace(s.CustomIconPath) ? "（使用默认液态玻璃图标）" : s.CustomIconPath;
+        TxtCustomIcon.Text = string.IsNullOrWhiteSpace(s.CustomIconPath)
+            ? LocalizationService.L("（使用默认液态玻璃图标）", "(Default Liquid Glass Icon)")
+            : s.CustomIconPath;
         bool hasBg = !string.IsNullOrWhiteSpace(s.CustomBackgroundPath) && File.Exists(s.CustomBackgroundPath);
-        TxtCustomBg.Text = hasBg ? s.CustomBackgroundPath : "（无背景图）";
+        TxtCustomBg.Text = hasBg ? s.CustomBackgroundPath : LocalizationService.L("（无背景图）", "(None)");
         SliderBgOpacity.Value = Math.Clamp(s.BackgroundOpacity * 100.0, 5, 100);
         SliderBgBlur.Value = Math.Clamp(s.BackgroundBlurRadius, 0, 30);
         SliderBgOpacity.IsEnabled = hasBg;
@@ -74,7 +76,9 @@ public partial class SettingsWindow : Window
         ChkUssdBigEndian.IsChecked = s.UssdBigEndian;
 
         TxtDbPath.Text = _app.DataDirectory;
-        TxtDbStatusHint.Text = $"当前本地库包含 {_app.DataStore.Messages.Count} 条短信/模板、{_app.DataStore.Contacts.Count} 位联系人。";
+        TxtDbStatusHint.Text = LocalizationService.L(
+            $"当前本地库包含 {_app.DataStore.Messages.Count} 条短信/模板、{_app.DataStore.Contacts.Count} 位联系人。",
+            $"Local database contains {_app.DataStore.Messages.Count} messages/templates and {_app.DataStore.Contacts.Count} contacts.");
 
         ModulesTogglePanel.Children.Clear();
         if (_app.Modules.Modules.Count == 0)

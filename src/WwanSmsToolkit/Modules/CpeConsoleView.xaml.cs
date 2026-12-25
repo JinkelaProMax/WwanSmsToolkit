@@ -33,6 +33,12 @@ public partial class CpeConsoleView : UserControl
         InitializeComponent();
 
         _qmi.GnssUpdated += fix => Dispatcher.BeginInvoke(() => UpdateGnssUi(fix));
+        Services.LocalizationService.LanguageChanged += () => Dispatcher.BeginInvoke(() =>
+        {
+            RefreshUnlockStateAndData();
+            if (_lastGnssFix != null) UpdateGnssUi(_lastGnssFix);
+            else RedrawSkyplot();
+        });
 
         _timer.Interval = TimeSpan.FromSeconds(5);
         _timer.Tick += async (_, _) =>
@@ -152,7 +158,7 @@ public partial class CpeConsoleView : UserControl
         bool hasTx = snap.MaxTxMbps.HasValue && snap.MaxTxMbps.Value > 0;
         TxtRates.Text = (hasRx && hasTx)
             ? $"↓ {snap.MaxRxMbps!.Value:0.#} Mbps / ↑ {snap.MaxTxMbps!.Value:0.#} Mbps"
-            : (hasRx ? $"↓ {snap.MaxRxMbps!.Value:0.#} Mbps（系统链路协商）"
+            : (hasRx ? $"↓ {snap.MaxRxMbps!.Value:0.#} Mbps{Services.LocalizationService.L("（系统链路协商）", " (Link Speed)")}"
             : (hasTx ? $"↑ {snap.MaxTxMbps!.Value:0.#} Mbps" : "-"));
         TxtIpMtu.Text = $"{snap.IpAddress} / MTU {snap.Mtu?.ToString() ?? "-"}";
 
@@ -387,20 +393,32 @@ public partial class CpeConsoleView : UserControl
     private void UpdateGnssUi(QmiGnssFix fix)
     {
         _lastGnssFix = fix;
-        TxtGnssStatus.Text = fix.SessionStatus;
-        TxtGnssSats.Text = $"{fix.SatellitesInView} 颗可见 / {fix.SatellitesTracked} 颗跟踪 / {fix.SatellitesUsed} 颗使用";
-        TxtGnssConstellations.Text = string.IsNullOrWhiteSpace(fix.Constellations) || fix.Constellations == "-"
-            ? "GPS / 北斗"
-            : fix.Constellations;
+        bool en = Services.LocalizationService.IsEnglish;
+        TxtGnssStatus.Text = en ? fix.SessionStatus switch
+        {
+            "已定位 (3D Fix)" => "3D Fix",
+            "搜星中..." => "Searching...",
+            "定位超时/信号弱" => "Timeout / Weak Signal",
+            "已停止定位" => "Stopped",
+            "未启动" => "Idle",
+            _ => fix.SessionStatus
+        } : fix.SessionStatus;
+        TxtGnssSats.Text = en
+            ? $"{fix.SatellitesInView} visible / {fix.SatellitesTracked} tracked / {fix.SatellitesUsed} used"
+            : $"{fix.SatellitesInView} 颗可见 / {fix.SatellitesTracked} 颗跟踪 / {fix.SatellitesUsed} 颗使用";
+        string constText = string.IsNullOrWhiteSpace(fix.Constellations) || fix.Constellations == "-"
+            ? (en ? "GPS / BeiDou" : "GPS / 北斗")
+            : (en ? fix.Constellations.Replace("北斗", "BeiDou") : fix.Constellations);
+        TxtGnssConstellations.Text = constText;
         TxtGnssLon.Text = fix.Longitude.HasValue ? $"{fix.Longitude.Value:F6}" : "-";
         TxtGnssLat.Text = fix.Latitude.HasValue ? $"{fix.Latitude.Value:F6}" : "-";
         TxtGnssAlt.Text = fix.AltitudeMeters.HasValue ? $"{fix.AltitudeMeters.Value:0.#}" : "-";
         TxtGnssHeading.Text = fix.HeadingDeg.HasValue
             ? $"{fix.HeadingDeg.Value:0.##}°"
-            : (fix.SpeedMps.HasValue && fix.SpeedMps.Value < 0.05 ? "静止 (-)" : "-");
+            : (fix.SpeedMps.HasValue && fix.SpeedMps.Value < 0.05 ? Services.LocalizationService.L("静止 (-)", "Stationary (-)") : "-");
         TxtGnssSpeed.Text = fix.SpeedMps.HasValue ? $"{fix.SpeedMps.Value:0.00} m/s ({fix.SpeedKmh:0.#} km/h)" : "-";
         TxtGnssAcc.Text = fix.AccuracyMeters.HasValue ? $"{fix.AccuracyMeters.Value:0.#}" : "-";
-        TxtGnssTime.Text = $"更新于 {fix.Timestamp:HH:mm:ss}";
+        TxtGnssTime.Text = en ? $"Updated {fix.Timestamp:HH:mm:ss}" : $"更新于 {fix.Timestamp:HH:mm:ss}";
         GnssSatGrid.ItemsSource = fix.Satellites.ToList();
         RedrawSkyplot();
     }
@@ -473,7 +491,8 @@ public partial class CpeConsoleView : UserControl
             Canvas.SetTop(flagImg, ly + 2);
             SkyplotCanvas.Children.Add(flagImg);
 
-            var lbl = new TextBlock { Text = $"{g.Key} {g.Count()}", FontSize = 11, Opacity = 0.85 };
+            string legendName = Services.LocalizationService.IsEnglish && g.Key == "北斗" ? "BeiDou" : g.Key;
+            var lbl = new TextBlock { Text = $"{legendName} {g.Count()}", FontSize = 11, Opacity = 0.85 };
             Canvas.SetLeft(lbl, 24);
             Canvas.SetTop(lbl, ly);
             SkyplotCanvas.Children.Add(lbl);

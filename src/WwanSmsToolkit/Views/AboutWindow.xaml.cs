@@ -25,7 +25,7 @@ public partial class AboutWindow : Window
             Architecture.X86 => "X86",
             _ => RuntimeInformation.ProcessArchitecture.ToString().ToUpperInvariant()
         };
-        TxtArch.Text = $"运行架构：{arch}";
+        TxtArch.Text = Services.LocalizationService.L($"运行架构：{arch}", $"Architecture: {arch}");
     }
 
     private void GithubLink_RequestNavigate(object sender, RequestNavigateEventArgs e)

@@ -12,6 +12,8 @@ public static class LocalizationService
     public static string CurrentLanguage { get; private set; } = "zh-CN";
     public static bool IsEnglish => CurrentLanguage.StartsWith("en", StringComparison.OrdinalIgnoreCase);
 
+    public static event Action? LanguageChanged;
+
     public static void ApplyLanguage(string? languageCode)
     {
         string normalized = string.Equals(languageCode, "en-US", StringComparison.OrdinalIgnoreCase)
@@ -30,6 +32,8 @@ public static class LocalizationService
 
         app.Resources.MergedDictionaries.Add(newDict);
         _activeDict = newDict;
+
+        LanguageChanged?.Invoke();
     }
 
     public static string T(string key, string fallback = "")
@@ -38,4 +42,7 @@ public static class LocalizationService
             return s;
         return string.IsNullOrEmpty(fallback) ? key : fallback;
     }
+
+    /// <summary>中英双语快捷选择：中文模式下原样返回 zh，英文模式下返回 en。</summary>
+    public static string L(string zh, string en) => IsEnglish ? en : zh;
 }

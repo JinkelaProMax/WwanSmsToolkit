@@ -8,10 +8,10 @@
             <StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                     <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72E;" FontSize="22" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="5G CPE 控制台尚未解锁" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock Text="{DynamicResource Cpe_LockedTitle}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 </StackPanel>
 
-                <TextBlock Text="为防止不兼容的 WWAN 模块误操作底层射频参数，本扩展模块要求先完成两项内置只读探针检测并全部通过后，方可解锁打开："
+                <TextBlock Text="{DynamicResource Cpe_LockedDesc}"
                            TextWrapping="Wrap" Opacity="0.8" Margin="0,0,0,14"/>
 
                 <StackPanel Margin="8,0,0,16">
@@ -20,7 +20,7 @@
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal">
-                    <Button x:Name="BtnRunProbesNow" Content="一键执行双探针检测并解锁" Click="BtnRunProbesNow_Click"
+                    <Button x:Name="BtnRunProbesNow" Content="{DynamicResource Cpe_UnlockBtn}" Click="BtnRunProbesNow_Click"
                             Padding="16,7" FontWeight="SemiBold"/>
                 </StackPanel>
                 <TextBlock x:Name="TxtProbeHint" Text="" Margin="0,10,0,0" Opacity="0.75" TextWrapping="Wrap"/>
@@ -61,10 +61,10 @@
                                 <StackPanel Grid.Column="0">
                                     <Border Padding="12" Margin="0,0,0,10" Style="{StaticResource CardPanelStyle}">
                                         <StackPanel>
-                                            <TextBlock Text="卡槽 / SIM 信息" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                            <TextBlock Text="{DynamicResource Cpe_SimInfoCard}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="86"/>
+                                                    <ColumnDefinition Width="96"/>
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
                                                 <Grid.RowDefinitions>
@@ -76,13 +76,13 @@
                                                 </Grid.RowDefinitions>
                                                 <TextBlock Grid.Row="0" Grid.Column="0" Text="IMEI:" Opacity="0.7" VerticalAlignment="Center"/>
                                                 <TextBlock x:Name="TxtCzImei" Grid.Row="0" Grid.Column="1" Text="-" FontFamily="Consolas" VerticalAlignment="Center"/>
-                                                <TextBlock Grid.Row="1" Grid.Column="0" Text="SIM 运营商:" Opacity="0.7" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Cpe_SimCarrier}" Opacity="0.7" VerticalAlignment="Center"/>
                                                 <TextBlock x:Name="TxtCzOperator" Grid.Row="1" Grid.Column="1" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                 <TextBlock Grid.Row="2" Grid.Column="0" Text="IMSI:" Opacity="0.7" VerticalAlignment="Center"/>
                                                 <TextBlock x:Name="TxtCzImsi" Grid.Row="2" Grid.Column="1" Text="-" FontFamily="Consolas" VerticalAlignment="Center"/>
                                                 <TextBlock Grid.Row="3" Grid.Column="0" Text="ICCID:" Opacity="0.7" VerticalAlignment="Center"/>
                                                 <TextBlock x:Name="TxtCzIccid" Grid.Row="3" Grid.Column="1" Text="-" FontFamily="Consolas" VerticalAlignment="Center"/>
-                                                <TextBlock Grid.Row="4" Grid.Column="0" Text="电话号码:" Opacity="0.7" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Cpe_PhoneNum}" Opacity="0.7" VerticalAlignment="Center"/>
                                                 <TextBlock x:Name="TxtCzPhone" Grid.Row="4" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
                                             </Grid>
                                         </StackPanel>
@@ -90,10 +90,10 @@
 
                                     <Border Padding="12" Style="{StaticResource CardPanelStyle}">
                                         <StackPanel>
-                                            <TextBlock Text="网络运营商与数据承载 (WDS)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                            <TextBlock Text="{DynamicResource Cpe_WdsCard}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="86"/>
+                                                    <ColumnDefinition Width="96"/>
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
                                                 <Grid.RowDefinitions>
@@ -108,7 +108,7 @@
                                                 <TextBlock x:Name="TxtApnQci" Grid.Row="1" Grid.Column="1" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                 <TextBlock Grid.Row="2" Grid.Column="0" Text="IP / MTU:" Opacity="0.7" VerticalAlignment="Center"/>
                                                 <TextBlock x:Name="TxtIpMtu" Grid.Row="2" Grid.Column="1" Text="-" FontFamily="Consolas" VerticalAlignment="Center"/>
-                                                <TextBlock Grid.Row="3" Grid.Column="0" Text="协商速率:" Opacity="0.7" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Cpe_NegRate}" Opacity="0.7" VerticalAlignment="Center"/>
                                                 <TextBlock x:Name="TxtRates" Grid.Row="3" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
                                             </Grid>
                                         </StackPanel>
@@ -118,7 +118,7 @@
                                 <!-- 右列：服务小区（Serving Cell，对齐图 1 Cellular-Z） -->
                                 <Border Grid.Column="2" Padding="12" Style="{StaticResource CardPanelStyle}">
                                     <StackPanel>
-                                        <TextBlock Text="服务小区 (Serving Cell)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                        <TextBlock Text="{DynamicResource Cpe_ServingCellCard}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="122"/>
@@ -137,9 +137,9 @@
                                                 <RowDefinition Height="25"/>
                                             </Grid.RowDefinitions>
 
-                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="数据网:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Cpe_DataNet}" Opacity="0.7" VerticalAlignment="Center"/>
                                             <TextBlock x:Name="TxtCzDataNet" Grid.Row="0" Grid.Column="1" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Row="0" Grid.Column="2" Text="小区类型:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="0" Grid.Column="2" Text="{DynamicResource Cpe_CellType}" Opacity="0.7" VerticalAlignment="Center"/>
                                             <TextBlock x:Name="TxtCzCellType" Grid.Row="0" Grid.Column="3" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
 
                                             <TextBlock Grid.Row="1" Grid.Column="0" Text="TAC:" Opacity="0.7" VerticalAlignment="Center"/>
@@ -190,12 +190,12 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="信号质量实时波形 (RSRP / SINR)" FontSize="13" FontWeight="SemiBold"/>
+                                            <TextBlock Grid.Column="0" Text="{DynamicResource Cpe_ChartTitle}" FontSize="13" FontWeight="SemiBold"/>
                                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                                 <Rectangle Width="10" Height="3" Fill="#0078D4" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                                                <TextBlock Text="RSRP (左轴 dBm)" FontSize="11" Opacity="0.75" Margin="0,0,10,0"/>
+                                                <TextBlock Text="{DynamicResource Cpe_ChartRsrpLegend}" FontSize="11" Opacity="0.75" Margin="0,0,10,0"/>
                                                 <Rectangle Width="10" Height="3" Fill="#107C10" Margin="0,0,4,0" VerticalAlignment="Center"/>
-                                                <TextBlock Text="SINR (右轴 dB)" FontSize="11" Opacity="0.75"/>
+                                                <TextBlock Text="{DynamicResource Cpe_ChartSinrLegend}" FontSize="11" Opacity="0.75"/>
                                             </StackPanel>
                                         </Grid>
                                         <Grid Height="150">
@@ -220,7 +220,7 @@
 
                                 <Border Grid.Column="2" Padding="12" Style="{StaticResource CardPanelStyle}">
                                     <DockPanel>
-                                        <TextBlock DockPanel.Dock="Top" Text="基站 / 频段切换日志" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                        <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Cpe_HandoverTitle}" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                         <TextBox x:Name="TxtHandoverLog" Height="150" IsReadOnly="True" TextWrapping="Wrap"
                                                  AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
                                                  FontFamily="Consolas" FontSize="11" BorderThickness="0" Background="Transparent"/>
@@ -236,14 +236,14 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,8,0,0">
                         <Border Padding="16" Style="{StaticResource CardPanelStyle}">
                             <StackPanel>
-                                <TextBlock Text="网络制式偏好" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <TextBlock Text="{DynamicResource Cpe_RatTitle}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
-                                    <RadioButton x:Name="RbRatAuto" Content="自动 (5G + 4G)" IsChecked="True" Margin="0,0,18,0" VerticalContentAlignment="Center"/>
-                                    <RadioButton x:Name="RbRat5G" Content="仅 5G (NR5G)" Margin="0,0,18,0" VerticalContentAlignment="Center"/>
-                                    <RadioButton x:Name="RbRat4G" Content="仅 4G (LTE)" VerticalContentAlignment="Center"/>
+                                    <RadioButton x:Name="RbRatAuto" Content="{DynamicResource Cpe_RatAuto}" IsChecked="True" Margin="0,0,18,0" VerticalContentAlignment="Center"/>
+                                    <RadioButton x:Name="RbRat5G" Content="{DynamicResource Cpe_Rat5G}" Margin="0,0,18,0" VerticalContentAlignment="Center"/>
+                                    <RadioButton x:Name="RbRat4G" Content="{DynamicResource Cpe_Rat4G}" VerticalContentAlignment="Center"/>
                                 </StackPanel>
 
-                                <TextBlock Text="5G NR 频段锁定（不勾选表示不单独限制 NR 频段）:" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <TextBlock Text="{DynamicResource Cpe_NrBandsTitle}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
                                 <WrapPanel x:Name="NrBandsPanel" Margin="0,0,0,16">
                                     <CheckBox Content="n1" Tag="1" Margin="0,0,14,6"/>
                                     <CheckBox Content="n3" Tag="3" Margin="0,0,14,6"/>
@@ -256,7 +256,7 @@
                                     <CheckBox Content="n79 (4.9G)" Tag="79" Margin="0,0,14,6"/>
                                 </WrapPanel>
 
-                                <TextBlock Text="4G LTE 频段锁定（不勾选表示不单独限制 LTE 频段）:" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <TextBlock Text="{DynamicResource Cpe_LteBandsTitle}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
                                 <WrapPanel x:Name="LteBandsPanel" Margin="0,0,0,16">
                                     <CheckBox Content="B1" Tag="1" Margin="0,0,14,6"/>
                                     <CheckBox Content="B3" Tag="3" Margin="0,0,14,6"/>
@@ -268,11 +268,11 @@
                                 </WrapPanel>
 
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                                    <Button x:Name="BtnApplyLock" Content="应用制式 / 频段设置" Click="BtnApplyLock_Click" Padding="14,6" Margin="0,0,10,0" FontWeight="SemiBold"/>
-                                    <Button x:Name="BtnResetBands" Content="一键恢复全频段默认" Click="BtnResetBands_Click" Padding="14,6"/>
+                                    <Button x:Name="BtnApplyLock" Content="{DynamicResource Cpe_ApplyLock}" Click="BtnApplyLock_Click" Padding="14,6" Margin="0,0,10,0" FontWeight="SemiBold"/>
+                                    <Button x:Name="BtnResetBands" Content="{DynamicResource Cpe_ResetBands}" Click="BtnResetBands_Click" Padding="14,6"/>
                                 </StackPanel>
 
-                                <TextBlock x:Name="TxtLockStatus" Text="提示：锁频后会触发基带短暂重新搜网；如选错频段无信号，点击“一键恢复全频段默认”即可恢复。"
+                                <TextBlock x:Name="TxtLockStatus" Text="{DynamicResource Cpe_LockHint}"
                                            Opacity="0.7" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
@@ -299,16 +299,16 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="定位数据 (GNSS)" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="0" Text="{DynamicResource Cpe_GnssCard}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                                <Button x:Name="BtnStartGnss" Content="启动定位" Click="BtnStartGnss_Click" Padding="10,4" Margin="0,0,6,0" FontWeight="SemiBold"/>
-                                                <Button x:Name="BtnStopGnss" Content="停止定位" Click="BtnStopGnss_Click" Padding="10,4" IsEnabled="False"/>
+                                                <Button x:Name="BtnStartGnss" Content="{DynamicResource Cpe_GnssStart}" Click="BtnStartGnss_Click" Padding="10,4" Margin="0,0,6,0" FontWeight="SemiBold"/>
+                                                <Button x:Name="BtnStopGnss" Content="{DynamicResource Cpe_GnssStop}" Click="BtnStopGnss_Click" Padding="10,4" IsEnabled="False"/>
                                             </StackPanel>
                                         </Grid>
 
                                         <Grid Margin="0,0,0,10">
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="92"/>
+                                                <ColumnDefinition Width="104"/>
                                                 <ColumnDefinition Width="*"/>
                                             </Grid.ColumnDefinitions>
                                             <Grid.RowDefinitions>
@@ -323,37 +323,37 @@
                                                 <RowDefinition Height="24"/>
                                             </Grid.RowDefinitions>
 
-                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="坐标类型:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Cpe_GnssCoord}" Opacity="0.7" VerticalAlignment="Center"/>
                                             <TextBlock Grid.Row="0" Grid.Column="1" Text="WGS-84" FontWeight="SemiBold" VerticalAlignment="Center"/>
 
-                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="定位状态:" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtGnssStatus" Grid.Row="1" Grid.Column="1" Text="未启动" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Cpe_GnssState}" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtGnssStatus" Grid.Row="1" Grid.Column="1" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
 
-                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="经度:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Cpe_GnssLon}" Opacity="0.7" VerticalAlignment="Center"/>
                                             <TextBlock x:Name="TxtGnssLon" Grid.Row="2" Grid.Column="1" Text="-" FontFamily="Consolas" FontWeight="SemiBold" VerticalAlignment="Center"/>
 
-                                            <TextBlock Grid.Row="3" Grid.Column="0" Text="纬度:" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Cpe_GnssLat}" Opacity="0.7" VerticalAlignment="Center"/>
                                             <TextBlock x:Name="TxtGnssLat" Grid.Row="3" Grid.Column="1" Text="-" FontFamily="Consolas" FontWeight="SemiBold" VerticalAlignment="Center"/>
 
-                                            <TextBlock Grid.Row="4" Grid.Column="0" Text="定位方式:" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtGnssConstellations" Grid.Row="4" Grid.Column="1" Text="GPS / 北斗" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Cpe_GnssMode}" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtGnssConstellations" Grid.Row="4" Grid.Column="1" Text="GPS / BeiDou" VerticalAlignment="Center"/>
 
-                                            <TextBlock Grid.Row="5" Grid.Column="0" Text="精度 (米):" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource Cpe_GnssAcc}" Opacity="0.7" VerticalAlignment="Center"/>
                                             <TextBlock x:Name="TxtGnssAcc" Grid.Row="5" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
 
-                                            <TextBlock Grid.Row="6" Grid.Column="0" Text="高度 (米):" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="6" Grid.Column="0" Text="{DynamicResource Cpe_GnssAlt}" Opacity="0.7" VerticalAlignment="Center"/>
                                             <TextBlock x:Name="TxtGnssAlt" Grid.Row="6" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
 
-                                            <TextBlock Grid.Row="7" Grid.Column="0" Text="方位 (度):" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="7" Grid.Column="0" Text="{DynamicResource Cpe_GnssHeading}" Opacity="0.7" VerticalAlignment="Center"/>
                                             <TextBlock x:Name="TxtGnssHeading" Grid.Row="7" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
 
-                                            <TextBlock Grid.Row="8" Grid.Column="0" Text="速度 (米/秒):" Opacity="0.7" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Row="8" Grid.Column="0" Text="{DynamicResource Cpe_GnssSpeed}" Opacity="0.7" VerticalAlignment="Center"/>
                                             <TextBlock x:Name="TxtGnssSpeed" Grid.Row="8" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
                                         </Grid>
 
                                         <StackPanel Orientation="Horizontal">
-                                            <Button Content="复制经纬度" Click="BtnCopyGnss_Click" Padding="10,4" Margin="0,0,8,0"/>
-                                            <Button Content="在地图中查看" Click="BtnOpenMap_Click" Padding="10,4"/>
+                                            <Button Content="{DynamicResource Cpe_GnssCopy}" Click="BtnCopyGnss_Click" Padding="10,4" Margin="0,0,8,0"/>
+                                            <Button Content="{DynamicResource Cpe_GnssMap}" Click="BtnOpenMap_Click" Padding="10,4"/>
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
@@ -366,8 +366,8 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="卫星天空图 (Skyplot)" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtGnssSats" Grid.Column="1" Text="0 颗可见" Opacity="0.75" FontSize="12" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="0" Text="{DynamicResource Cpe_SkyplotTitle}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="TxtGnssSats" Grid.Column="1" Text="0" Opacity="0.75" FontSize="12" VerticalAlignment="Center"/>
                                         </Grid>
                                         <Canvas x:Name="SkyplotCanvas" Height="235" ClipToBounds="True" SizeChanged="SkyplotCanvas_SizeChanged"/>
                                     </DockPanel>
@@ -382,16 +382,21 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="卫星列表" FontSize="14" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Column="0" Text="{DynamicResource Cpe_SatListTitle}" FontSize="14" FontWeight="SemiBold"/>
                                         <TextBlock x:Name="TxtGnssTime" Grid.Column="1" Text="" Opacity="0.65" FontSize="12"/>
                                     </Grid>
                                     <DataGrid x:Name="GnssSatGrid" CellStyle="{StaticResource CenteredDataGridCellStyle}"
                                               AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
                                               Background="Transparent" BorderThickness="0" MinHeight="120" MaxHeight="200">
                                         <DataGrid.Columns>
-                                            <DataGridTextColumn Header="方位角" Binding="{Binding AzimuthText}" Width="66"/>
-                                            <DataGridTextColumn Header="高度角" Binding="{Binding ElevationText}" Width="66"/>
-                                            <DataGridTemplateColumn Header="国旗" Width="48">
+                                            <DataGridTextColumn Binding="{Binding AzimuthText}" Width="66">
+                                                <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Azim}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                            </DataGridTextColumn>
+                                            <DataGridTextColumn Binding="{Binding ElevationText}" Width="66">
+                                                <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Elev}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                            </DataGridTextColumn>
+                                            <DataGridTemplateColumn Width="48">
+                                                <DataGridTemplateColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Flag}"/></DataTemplate></DataGridTemplateColumn.HeaderTemplate>
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate>
                                                         <Image Source="{Binding FlagIcon}" Width="20" Height="14"
@@ -400,12 +405,22 @@
                                                     </DataTemplate>
                                                 </DataGridTemplateColumn.CellTemplate>
                                             </DataGridTemplateColumn>
-                                            <DataGridTextColumn Header="类型" Binding="{Binding System}" Width="82"/>
+                                            <DataGridTextColumn Binding="{Binding DisplaySystem}" Width="82">
+                                                <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Sys}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                            </DataGridTextColumn>
                                             <DataGridTextColumn Header="SVID" Binding="{Binding SvId}" Width="64"/>
-                                            <DataGridTextColumn Header="信噪比" Binding="{Binding SnrText}" Width="76"/>
-                                            <DataGridTextColumn Header="历书" Binding="{Binding AlmanacMark}" Width="56"/>
-                                            <DataGridTextColumn Header="星历" Binding="{Binding EphemerisMark}" Width="56"/>
-                                            <DataGridTextColumn Header="使用" Binding="{Binding UsedMark}" Width="*"/>
+                                            <DataGridTextColumn Binding="{Binding SnrText}" Width="76">
+                                                <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Snr}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                            </DataGridTextColumn>
+                                            <DataGridTextColumn Binding="{Binding AlmanacMark}" Width="56">
+                                                <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Alm}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                            </DataGridTextColumn>
+                                            <DataGridTextColumn Binding="{Binding EphemerisMark}" Width="56">
+                                                <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Eph}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                            </DataGridTextColumn>
+                                            <DataGridTextColumn Binding="{Binding UsedMark}" Width="*">
+                                                <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Used}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                            </DataGridTextColumn>
                                         </DataGrid.Columns>
                                     </DataGrid>
                                 </StackPanel>
@@ -425,12 +440,12 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="基带温度与射频 SAR 功率 (QMI TS / SAR / NAS)" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                        <Button Grid.Column="1" Content="刷新硬件状态" Click="BtnRefreshHw_Click" Padding="12,4"/>
+                                        <TextBlock Grid.Column="0" Text="{DynamicResource Cpe_HwCard}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Button Grid.Column="1" Content="{DynamicResource Cpe_HwRefresh}" Click="BtnRefreshHw_Click" Padding="12,4"/>
                                     </Grid>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="105"/>
+                                            <ColumnDefinition Width="120"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
@@ -438,11 +453,11 @@
                                             <RowDefinition Height="26"/>
                                             <RowDefinition Height="26"/>
                                         </Grid.RowDefinitions>
-                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="SAR 限功状态:" Opacity="0.7" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Cpe_SarState}" Opacity="0.7" VerticalAlignment="Center"/>
                                         <TextBlock x:Name="TxtSarState" Grid.Row="0" Grid.Column="1" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="射频发射功率:" Opacity="0.7" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Cpe_TxPower}" Opacity="0.7" VerticalAlignment="Center"/>
                                         <TextBlock x:Name="TxtTxPower" Grid.Row="1" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
-                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="基带温度传感器:" Opacity="0.7" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Cpe_Temps}" Opacity="0.7" VerticalAlignment="Center"/>
                                         <TextBlock x:Name="TxtModemTemps" Grid.Row="2" Grid.Column="1" Text="-" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                     </Grid>
                                 </StackPanel>
@@ -455,19 +470,25 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="SIM / eSIM 多卡槽状态 (QMI UIM)" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="0" Text="{DynamicResource Cpe_SlotsCard}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                            <Button Content="切至卡槽 1" Click="BtnSwitchSlot1_Click" Padding="10,4" Margin="0,0,6,0"/>
-                                            <Button Content="切至卡槽 2 (eSIM)" Click="BtnSwitchSlot2_Click" Padding="10,4" Margin="0,0,6,0"/>
-                                            <Button Content="系统卡槽设置 (Windows)" Click="BtnOpenWinCellular_Click" Padding="10,4"/>
+                                            <Button Content="{DynamicResource Cpe_Slot1}" Click="BtnSwitchSlot1_Click" Padding="10,4" Margin="0,0,6,0"/>
+                                            <Button Content="{DynamicResource Cpe_Slot2}" Click="BtnSwitchSlot2_Click" Padding="10,4" Margin="0,0,6,0"/>
+                                            <Button Content="{DynamicResource Cpe_WinCellular}" Click="BtnOpenWinCellular_Click" Padding="10,4"/>
                                         </StackPanel>
                                     </Grid>
                                     <DataGrid x:Name="SimSlotsGrid" CellStyle="{StaticResource CenteredDataGridCellStyle}" AutoGenerateColumns="False" IsReadOnly="True"
                                               HeadersVisibility="Column" Background="Transparent" BorderThickness="0" MinHeight="80" MaxHeight="130">
                                         <DataGrid.Columns>
-                                            <DataGridTextColumn Header="卡槽" Binding="{Binding SlotNumber}" Width="60"/>
-                                            <DataGridTextColumn Header="物理状态" Binding="{Binding PhysicalStatus}" Width="110"/>
-                                            <DataGridTextColumn Header="激活状态" Binding="{Binding LogicalStatus}" Width="140"/>
+                                            <DataGridTextColumn Binding="{Binding SlotNumber}" Width="60">
+                                                <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Slot}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                            </DataGridTextColumn>
+                                            <DataGridTextColumn Binding="{Binding PhysicalStatus}" Width="120">
+                                                <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_PhysState}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                            </DataGridTextColumn>
+                                            <DataGridTextColumn Binding="{Binding LogicalStatus}" Width="160">
+                                                <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_LogState}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                            </DataGridTextColumn>
                                             <DataGridTextColumn Header="ICCID" Binding="{Binding IccId}" Width="*"/>
                                         </DataGrid.Columns>
                                     </DataGrid>
@@ -482,10 +503,10 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="FCC 锁与硬件白名单检测 (QMI DMS + 特征库)" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                        <Button Grid.Column="1" Content="检测 FCC 锁" Click="BtnProbeFcc_Click" Padding="12,4"/>
+                                        <TextBlock Grid.Column="0" Text="{DynamicResource Cpe_FccCard}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Button Grid.Column="1" Content="{DynamicResource Cpe_FccBtn}" Click="BtnProbeFcc_Click" Padding="12,4"/>
                                     </Grid>
-                                    <TextBlock x:Name="TxtFccResult" Text="点击“检测 FCC 锁”识别网卡真实 OEM 型号、出厂 FCC 锁特征、当前 Online/LPM 状态及硬件 VID/PID。"
+                                    <TextBlock x:Name="TxtFccResult" Text="{DynamicResource Cpe_FccHint}"
                                                Opacity="0.78" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
@@ -497,10 +518,10 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="SIM 运营商网络锁检测 (QMI UIM)" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                        <Button Grid.Column="1" Content="检测运营商锁" Click="BtnProbeCarrierLock_Click" Padding="12,4"/>
+                                        <TextBlock Grid.Column="0" Text="{DynamicResource Cpe_CarrierLockCard}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Button Grid.Column="1" Content="{DynamicResource Cpe_CarrierLockBtn}" Click="BtnProbeCarrierLock_Click" Padding="12,4"/>
                                     </Grid>
-                                    <TextBlock x:Name="TxtCarrierLockResult" Text="点击“检测运营商锁”读取基带 Network Personalization 锁状态与固件运营商认证标识。"
+                                    <TextBlock x:Name="TxtCarrierLockResult" Text="{DynamicResource Cpe_CarrierLockHint}"
                                                Opacity="0.78" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
@@ -512,8 +533,8 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="蜂窝语音 / 通话测试 (QMI VOICE)" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                        <Button Grid.Column="1" Content="检测语音支持" Click="BtnProbeVoice_Click" Padding="12,4"/>
+                                        <TextBlock Grid.Column="0" Text="{DynamicResource Cpe_VoiceCard}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Button Grid.Column="1" Content="{DynamicResource Cpe_VoiceProbeBtn}" Click="BtnProbeVoice_Click" Padding="12,4"/>
                                     </Grid>
 
                                     <Grid Margin="0,0,0,8">
@@ -523,7 +544,7 @@
                                         </Grid.ColumnDefinitions>
                                         <Grid Grid.Column="0" Margin="0,0,8,0">
                                             <TextBox x:Name="TxtDialNumber" Padding="8,5" VerticalContentAlignment="Center"/>
-                                            <TextBlock Text="输入测试号码（如 10000 或自己手机号）" IsHitTestVisible="False"
+                                            <TextBlock Text="{DynamicResource Cpe_DialPlaceholder}" IsHitTestVisible="False"
                                                        VerticalAlignment="Center" Margin="10,0,8,0" Opacity="0.45">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
@@ -538,14 +559,14 @@
                                             </TextBlock>
                                         </Grid>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                            <Button Content="拨号" Click="BtnDialCall_Click" Padding="12,5" Margin="0,0,6,0" FontWeight="SemiBold"/>
-                                            <Button Content="接听" Click="BtnAnswerCall_Click" Padding="10,5" Margin="0,0,6,0"/>
-                                            <Button Content="挂断" Click="BtnEndCall_Click" Padding="10,5" Margin="0,0,6,0"/>
-                                            <Button Content="查状态" Click="BtnCallState_Click" Padding="10,5"/>
+                                            <Button Content="{DynamicResource Cpe_DialBtn}" Click="BtnDialCall_Click" Padding="12,5" Margin="0,0,6,0" FontWeight="SemiBold"/>
+                                            <Button Content="{DynamicResource Cpe_AnswerBtn}" Click="BtnAnswerCall_Click" Padding="10,5" Margin="0,0,6,0"/>
+                                            <Button Content="{DynamicResource Cpe_HangupBtn}" Click="BtnEndCall_Click" Padding="10,5" Margin="0,0,6,0"/>
+                                            <Button Content="{DynamicResource Cpe_CallStateBtn}" Click="BtnCallState_Click" Padding="10,5"/>
                                         </StackPanel>
                                     </Grid>
 
-                                    <TextBlock x:Name="TxtVoiceResult" Text="输入号码点击“拨号”可实测语音通话与音频通路（也可手机拨入后点“查状态 / 接听”）。"
+                                    <TextBlock x:Name="TxtVoiceResult" Text="{DynamicResource Cpe_VoiceHint}"
                                                Opacity="0.78" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
@@ -558,17 +579,17 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,8,0,0">
                         <Border Padding="16" Style="{StaticResource CardPanelStyle}">
                             <StackPanel>
-                                <CheckBox x:Name="ChkForwardEnable" Content="收到新短信时自动通过 Webhook 转发" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                                <CheckBox x:Name="ChkForwardEnable" Content="{DynamicResource Cpe_FwdEnable}" FontWeight="SemiBold" Margin="0,0,0,12"/>
 
-                                <TextBlock Text="Webhook 地址（兼容企业微信、钉钉、飞书、Bark 或自定义 HTTP JSON POST）:" Opacity="0.8" Margin="0,0,0,4"/>
+                                <TextBlock Text="{DynamicResource Cpe_FwdUrlLabel}" Opacity="0.8" Margin="0,0,0,4"/>
                                 <TextBox x:Name="TxtWebhookUrl" Margin="0,0,0,12" Padding="8,5"/>
 
-                                <TextBlock Text="关键词过滤（可选，逗号分隔，留空则转发全部短信）:" Opacity="0.8" Margin="0,0,0,4"/>
+                                <TextBlock Text="{DynamicResource Cpe_FwdKwLabel}" Opacity="0.8" Margin="0,0,0,4"/>
                                 <TextBox x:Name="TxtForwardKeywords" Margin="0,0,0,14" Padding="8,5"/>
 
                                 <StackPanel Orientation="Horizontal">
-                                    <Button Content="保存转发配置" Click="BtnSaveForward_Click" Padding="14,6" Margin="0,0,10,0" FontWeight="SemiBold"/>
-                                    <Button Content="发送测试通知" Click="BtnTestForward_Click" Padding="14,6"/>
+                                    <Button Content="{DynamicResource Cpe_FwdSave}" Click="BtnSaveForward_Click" Padding="14,6" Margin="0,0,10,0" FontWeight="SemiBold"/>
+                                    <Button Content="{DynamicResource Cpe_FwdTest}" Click="BtnTestForward_Click" Padding="14,6"/>
                                 </StackPanel>
                                 <TextBlock x:Name="TxtForwardStatus" Text="" Margin="0,10,0,0" Opacity="0.75"/>
                             </StackPanel>

@@ -44,6 +44,14 @@ public partial class MainWindow : Window
         _app.WwanService.StatusUpdated += () => Dispatcher.Invoke(RefreshDeviceUi);
         _app.WwanService.NewSmsReceived += OnNewSmsReceived;
         _app.SettingsService.SettingsChanged += _ => Dispatcher.Invoke(ApplyVisualSettings);
+        LocalizationService.LanguageChanged += () => Dispatcher.Invoke(() =>
+        {
+            _app.WwanService.RefreshDeviceStatus();
+            _app.WwanService.RebuildLocalizedDeviceLog();
+            RefreshDeviceUi();
+            RefreshMessagesAndCounts();
+            MountExtensionModules();
+        });
 
         _pollingTimer.Tick += (_, _) =>
         {
@@ -271,9 +279,11 @@ public partial class MainWindow : Window
         StatusDot.Fill = st.IsConnected
             ? new SolidColorBrush(Color.FromRgb(0x10, 0x7C, 0x10))
             : new SolidColorBrush(Color.FromRgb(0xD1, 0x34, 0x38));
-        StatusConnectionText.Text = st.IsConnected ? "已连接" : "离线模式";
-        StatusDeviceText.Text = $"设备: {st.Model}";
-        StatusOperatorText.Text = $"运营商: {st.ProviderName}";
+        StatusConnectionText.Text = st.IsConnected
+            ? LocalizationService.L("已连接", "Connected")
+            : LocalizationService.L("离线模式", "Offline");
+        StatusDeviceText.Text = $"{LocalizationService.L("设备", "Device")}: {st.Model}";
+        StatusOperatorText.Text = $"{LocalizationService.L("运营商", "Carrier")}: {st.ProviderName}";
         StatusDataClassText.Text = st.DataClass;
         StatusRfDetailsText.Text = st.StatusBarRfDetails;
         StatusRfDetailsText.Visibility = string.IsNullOrEmpty(st.StatusBarRfDetails) ? Visibility.Collapsed : Visibility.Visible;

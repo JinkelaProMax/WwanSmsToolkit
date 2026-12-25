@@ -66,6 +66,7 @@ public class QmiSatelliteItem
     public string AlmanacMark => HasAlmanac ? "✔" : "-";
     public string EphemerisMark => HasEphemeris ? "✔" : "-";
     public string UsedMark => UsedInFix ? "✔" : "-";
+    public string DisplaySystem => Services.LocalizationService.IsEnglish && System == "北斗" ? "BeiDou" : System;
     public System.Windows.Media.ImageSource FlagIcon => Helpers.FlagIconHelper.GetFlagForConstellation(System);
 }
 

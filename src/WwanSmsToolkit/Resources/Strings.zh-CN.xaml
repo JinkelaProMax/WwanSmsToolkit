@@ -25,6 +25,9 @@
     <sys:String x:Key="Menu_ProbeCap">探针: 检测 5G / QMI / AT 底层能力</sys:String>
     <sys:String x:Key="Menu_ProbeQmi">探针: QMI 5G 通道只读握手测试</sys:String>
     <sys:String x:Key="Menu_EmulateSms">调试: 模拟接收测试短信</sys:String>
+    <sys:String x:Key="Menu_MarkUnread">标记为未读</sys:String>
+    <sys:String x:Key="Menu_ImportContactsCsv">导入 CSV...</sys:String>
+    <sys:String x:Key="Menu_ExportContactsCsv">导出 CSV...</sys:String>
 
     <!-- 工具栏 -->
     <sys:String x:Key="Tb_New">新建</sys:String>
@@ -56,7 +59,15 @@
     <sys:String x:Key="Col_SenderRecipient">发件人 / 收件人</sys:String>
     <sys:String x:Key="Col_Status">状态</sys:String>
     <sys:String x:Key="Col_Body">短信内容</sys:String>
+    <sys:String x:Key="Col_Category">分类</sys:String>
+    <sys:String x:Key="Col_Item">项目</sys:String>
+    <sys:String x:Key="Col_Value">当前值</sys:String>
+    <sys:String x:Key="Col_DisplayName">显示名称</sys:String>
+    <sys:String x:Key="Col_Phone">号码</sys:String>
+    <sys:String x:Key="Col_Group">分组</sys:String>
+    <sys:String x:Key="Col_Notes">备注</sys:String>
     <sys:String x:Key="Detail_NoneSelected">未选择短信</sys:String>
+    <sys:String x:Key="Detail_CopyCode">复制验证码</sys:String>
     <sys:String x:Key="Status_Title">WWAN 设备与网络状态</sys:String>
     <sys:String x:Key="Status_Refresh">刷新状态</sys:String>
     <sys:String x:Key="Device_Title">设备详细信息</sys:String>
@@ -66,6 +77,7 @@
     <sys:String x:Key="Contacts_SendSms">发短信</sys:String>
     <sys:String x:Key="Log_Title">程序运行日志</sys:String>
     <sys:String x:Key="Log_Debug">调试模式</sys:String>
+    <sys:String x:Key="Log_Copy">复制日志</sys:String>
     <sys:String x:Key="Log_Clear">清空日志</sys:String>
 
     <!-- 设置页 -->
@@ -97,17 +109,38 @@
     <sys:String x:Key="Set_ClearBg">清除背景</sys:String>
     <sys:String x:Key="Set_BgOpacity">背景不透明度:</sys:String>
     <sys:String x:Key="Set_BgBlur">背景模糊度:</sys:String>
+    <sys:String x:Key="Set_BgSliderHint">提示：不透明度与模糊度仅在选择「自定义软件背景图」后生效，拖动即可实时预览。</sys:String>
+    <sys:String x:Key="Set_SmsTitle">短信收发设置</sys:String>
+    <sys:String x:Key="Set_SmsDeliveryReport">发送时请求送达报告</sys:String>
+    <sys:String x:Key="Set_SmsSaveSent">保存已发送短信副本</sys:String>
+    <sys:String x:Key="Set_SmsConfirmSend">发送短信前弹出确认提示</sys:String>
+    <sys:String x:Key="Set_SmsPolling">启用备用接收轮询定时器（当驱动不主动推送时使用）</sys:String>
+    <sys:String x:Key="Set_NotifyTitle">系统通知设置</sys:String>
+    <sys:String x:Key="Set_NotifyToast">收到新短信时显示系统通知</sys:String>
+    <sys:String x:Key="Set_NotifyBalloon">启用托盘气泡提醒</sys:String>
+    <sys:String x:Key="Set_NotifyDataClass">5G / 4G 数据类别变更时通知</sys:String>
+    <sys:String x:Key="Set_NetworkTitle">网络与 USSD 设置</sys:String>
+    <sys:String x:Key="Set_ShowSignal">在底部状态栏显示信号强度格数</sys:String>
+    <sys:String x:Key="Set_UssdKeyboard">在 USSD 窗口显示虚拟数字键盘</sys:String>
+    <sys:String x:Key="Set_UssdBigEndian">USSD 使用 UCS2 大端序 (Big-Endian)</sys:String>
     <sys:String x:Key="Set_BackupTitle">备份 / 恢复</sys:String>
     <sys:String x:Key="Set_DbPathLabel">当前数据库存储目录（默认位于软件根目录 DB 文件夹）:</sys:String>
     <sys:String x:Key="Set_OpenDir">打开目录</sys:String>
     <sys:String x:Key="Set_BackupBtn">备份数据库</sys:String>
     <sys:String x:Key="Set_RestoreBtn">恢复 / 导入数据库...</sys:String>
+    <sys:String x:Key="Set_BackupHint">说明：备份将自动保存至软件根目录 backups 文件夹；恢复/导入支持自动识别本软件备份文件。</sys:String>
     <sys:String x:Key="Set_ModulesTitle">扩展功能模块管理</sys:String>
+    <sys:String x:Key="Set_ModulesDesc">勾选要加载的扩展模块；取消勾选后，该模块将从左侧「功能与扩展」导航栏隐藏并暂停后台轮询。</sys:String>
     <sys:String x:Key="Btn_Apply">应用</sys:String>
     <sys:String x:Key="Btn_Ok">确定</sys:String>
     <sys:String x:Key="Btn_Cancel">取消</sys:String>
+    <sys:String x:Key="Btn_Save">保存</sys:String>
+    <sys:String x:Key="Btn_Close">关闭</sys:String>
 
     <!-- 5G CPE 控制台 -->
+    <sys:String x:Key="Cpe_LockedTitle">5G CPE 控制台尚未解锁</sys:String>
+    <sys:String x:Key="Cpe_LockedDesc">为防止不兼容的 WWAN 模块误操作底层射频参数，本扩展模块要求先完成两项内置只读探针检测并全部通过后，方可解锁打开：</sys:String>
+    <sys:String x:Key="Cpe_UnlockBtn">一键执行双探针检测并解锁</sys:String>
     <sys:String x:Key="Cpe_Title">5G CPE 高级控制台 (Qualcomm QMI Native)</sys:String>
     <sys:String x:Key="Cpe_AutoRefresh">自动刷新 (5s)</sys:String>
     <sys:String x:Key="Cpe_RefreshNow">立即刷新</sys:String>
@@ -116,4 +149,110 @@
     <sys:String x:Key="Cpe_Tab_Gnss">GPS / 北斗定位</sys:String>
     <sys:String x:Key="Cpe_Tab_Hw">SIM / 硬件监控</sys:String>
     <sys:String x:Key="Cpe_Tab_Forward">短信自动转发</sys:String>
+    <sys:String x:Key="Cpe_SimInfoCard">卡槽 / SIM 信息</sys:String>
+    <sys:String x:Key="Cpe_SimCarrier">SIM 运营商:</sys:String>
+    <sys:String x:Key="Cpe_PhoneNum">电话号码:</sys:String>
+    <sys:String x:Key="Cpe_WdsCard">网络运营商与数据承载 (WDS)</sys:String>
+    <sys:String x:Key="Cpe_NegRate">协商速率:</sys:String>
+    <sys:String x:Key="Cpe_ServingCellCard">服务小区 (Serving Cell)</sys:String>
+    <sys:String x:Key="Cpe_DataNet">数据网:</sys:String>
+    <sys:String x:Key="Cpe_CellType">小区类型:</sys:String>
+    <sys:String x:Key="Cpe_ChartTitle">信号质量实时波形 (RSRP / SINR)</sys:String>
+    <sys:String x:Key="Cpe_ChartRsrpLegend">RSRP (左轴 dBm)</sys:String>
+    <sys:String x:Key="Cpe_ChartSinrLegend">SINR (右轴 dB)</sys:String>
+    <sys:String x:Key="Cpe_HandoverTitle">基站 / 频段切换日志</sys:String>
+
+    <!-- 5G CPE 锁频段 -->
+    <sys:String x:Key="Cpe_RatTitle">网络制式偏好</sys:String>
+    <sys:String x:Key="Cpe_RatAuto">自动 (5G + 4G)</sys:String>
+    <sys:String x:Key="Cpe_Rat5G">仅 5G (NR5G)</sys:String>
+    <sys:String x:Key="Cpe_Rat4G">仅 4G (LTE)</sys:String>
+    <sys:String x:Key="Cpe_NrBandsTitle">5G NR 频段锁定（不勾选表示不单独限制 NR 频段）:</sys:String>
+    <sys:String x:Key="Cpe_LteBandsTitle">4G LTE 频段锁定（不勾选表示不单独限制 LTE 频段）:</sys:String>
+    <sys:String x:Key="Cpe_ApplyLock">应用制式 / 频段设置</sys:String>
+    <sys:String x:Key="Cpe_ResetBands">一键恢复全频段默认</sys:String>
+    <sys:String x:Key="Cpe_LockHint">提示：锁频后会触发基带短暂重新搜网；如选错频段无信号，点击“一键恢复全频段默认”即可恢复。</sys:String>
+
+    <!-- 5G CPE GNSS -->
+    <sys:String x:Key="Cpe_GnssCard">定位数据 (GNSS)</sys:String>
+    <sys:String x:Key="Cpe_GnssStart">启动定位</sys:String>
+    <sys:String x:Key="Cpe_GnssStop">停止定位</sys:String>
+    <sys:String x:Key="Cpe_GnssCoord">坐标类型:</sys:String>
+    <sys:String x:Key="Cpe_GnssState">定位状态:</sys:String>
+    <sys:String x:Key="Cpe_GnssLon">经度:</sys:String>
+    <sys:String x:Key="Cpe_GnssLat">纬度:</sys:String>
+    <sys:String x:Key="Cpe_GnssMode">定位方式:</sys:String>
+    <sys:String x:Key="Cpe_GnssAcc">精度 (米):</sys:String>
+    <sys:String x:Key="Cpe_GnssAlt">高度 (米):</sys:String>
+    <sys:String x:Key="Cpe_GnssHeading">方位 (度):</sys:String>
+    <sys:String x:Key="Cpe_GnssSpeed">速度 (米/秒):</sys:String>
+    <sys:String x:Key="Cpe_GnssCopy">复制经纬度</sys:String>
+    <sys:String x:Key="Cpe_GnssMap">在地图中查看</sys:String>
+    <sys:String x:Key="Cpe_SkyplotTitle">卫星天空图 (Skyplot)</sys:String>
+    <sys:String x:Key="Cpe_SatListTitle">卫星列表</sys:String>
+    <sys:String x:Key="Cpe_Col_Azim">方位角</sys:String>
+    <sys:String x:Key="Cpe_Col_Elev">高度角</sys:String>
+    <sys:String x:Key="Cpe_Col_Flag">国旗</sys:String>
+    <sys:String x:Key="Cpe_Col_Sys">类型</sys:String>
+    <sys:String x:Key="Cpe_Col_Snr">信噪比</sys:String>
+    <sys:String x:Key="Cpe_Col_Alm">历书</sys:String>
+    <sys:String x:Key="Cpe_Col_Eph">星历</sys:String>
+    <sys:String x:Key="Cpe_Col_Used">使用</sys:String>
+
+    <!-- 5G CPE SIM / 硬件 -->
+    <sys:String x:Key="Cpe_HwCard">基带温度与射频 SAR 功率 (QMI TS / SAR / NAS)</sys:String>
+    <sys:String x:Key="Cpe_HwRefresh">刷新硬件状态</sys:String>
+    <sys:String x:Key="Cpe_SarState">SAR 限功状态:</sys:String>
+    <sys:String x:Key="Cpe_TxPower">射频发射功率:</sys:String>
+    <sys:String x:Key="Cpe_Temps">基带温度传感器:</sys:String>
+    <sys:String x:Key="Cpe_SlotsCard">SIM / eSIM 多卡槽状态 (QMI UIM)</sys:String>
+    <sys:String x:Key="Cpe_Slot1">切至卡槽 1</sys:String>
+    <sys:String x:Key="Cpe_Slot2">切至卡槽 2 (eSIM)</sys:String>
+    <sys:String x:Key="Cpe_WinCellular">系统卡槽设置 (Windows)</sys:String>
+    <sys:String x:Key="Cpe_Col_Slot">卡槽</sys:String>
+    <sys:String x:Key="Cpe_Col_PhysState">物理状态</sys:String>
+    <sys:String x:Key="Cpe_Col_LogState">激活状态</sys:String>
+    <sys:String x:Key="Cpe_FccCard">FCC 锁与硬件白名单检测 (QMI DMS + 特征库)</sys:String>
+    <sys:String x:Key="Cpe_FccBtn">检测 FCC 锁</sys:String>
+    <sys:String x:Key="Cpe_FccHint">点击“检测 FCC 锁”识别网卡真实 OEM 型号、出厂 FCC 锁特征、当前 Online/LPM 状态及硬件 VID/PID。</sys:String>
+    <sys:String x:Key="Cpe_CarrierLockCard">SIM 运营商网络锁检测 (QMI UIM)</sys:String>
+    <sys:String x:Key="Cpe_CarrierLockBtn">检测运营商锁</sys:String>
+    <sys:String x:Key="Cpe_CarrierLockHint">点击“检测运营商锁”读取基带 Network Personalization 锁状态与固件运营商认证标识。</sys:String>
+    <sys:String x:Key="Cpe_VoiceCard">蜂窝语音 / 通话测试 (QMI VOICE)</sys:String>
+    <sys:String x:Key="Cpe_VoiceProbeBtn">检测语音支持</sys:String>
+    <sys:String x:Key="Cpe_DialPlaceholder">输入测试号码（如 10000 或自己手机号）</sys:String>
+    <sys:String x:Key="Cpe_DialBtn">拨号</sys:String>
+    <sys:String x:Key="Cpe_AnswerBtn">接听</sys:String>
+    <sys:String x:Key="Cpe_HangupBtn">挂断</sys:String>
+    <sys:String x:Key="Cpe_CallStateBtn">查状态</sys:String>
+    <sys:String x:Key="Cpe_VoiceHint">输入号码点击“拨号”可实测语音通话与音频通路（也可手机拨入后点“查状态 / 接听”）。</sys:String>
+
+    <!-- 5G CPE 短信转发 -->
+    <sys:String x:Key="Cpe_FwdEnable">收到新短信时自动通过 Webhook 转发</sys:String>
+    <sys:String x:Key="Cpe_FwdUrlLabel">Webhook 地址（兼容企业微信、钉钉、飞书、Bark 或自定义 HTTP JSON POST）:</sys:String>
+    <sys:String x:Key="Cpe_FwdKwLabel">关键词过滤（可选，逗号分隔，留空则转发全部短信）:</sys:String>
+    <sys:String x:Key="Cpe_FwdSave">保存转发配置</sys:String>
+    <sys:String x:Key="Cpe_FwdTest">发送测试通知</sys:String>
+
+    <!-- 辅助弹窗 -->
+    <sys:String x:Key="About_Title">关于 WWAN SMS Toolkit</sys:String>
+    <sys:String x:Key="About_GithubLabel">GitHub 项目地址：</sys:String>
+    <sys:String x:Key="Msg_WindowTitle">编写短信</sys:String>
+    <sys:String x:Key="Msg_Header">新建 / 发送短信</sys:String>
+    <sys:String x:Key="Msg_Recipient">收件人:</sys:String>
+    <sys:String x:Key="Msg_BodyLabel">短信内容:</sys:String>
+    <sys:String x:Key="Msg_Encoding">编码: </sys:String>
+    <sys:String x:Key="Msg_CharCount">字符数: </sys:String>
+    <sys:String x:Key="Msg_Parts">分段: </sys:String>
+    <sys:String x:Key="Msg_SaveDraft">存草稿</sys:String>
+    <sys:String x:Key="Msg_SaveTemplate">存为模板</sys:String>
+    <sys:String x:Key="Msg_Send">发送</sys:String>
+    <sys:String x:Key="Contact_WindowTitle">联系人信息</sys:String>
+    <sys:String x:Key="Contact_Header">联系人</sys:String>
+    <sys:String x:Key="Contact_FirstName">名字:</sys:String>
+    <sys:String x:Key="Contact_MiddleName">中间名:</sys:String>
+    <sys:String x:Key="Contact_FamilyName">姓氏:</sys:String>
+    <sys:String x:Key="Ussd_WindowTitle">USSD 会话</sys:String>
+    <sys:String x:Key="Ussd_Header">USSD 交互会话</sys:String>
+    <sys:String x:Key="Ussd_Clear">清空</sys:String>
 </ResourceDictionary>

@@ -45,15 +45,15 @@
                 <MenuItem Header="{DynamicResource Menu_NewSms}" Click="BtnNewSms_Click"/>
                 <MenuItem Header="{DynamicResource Tb_Reply}" Click="BtnReplySms_Click"/>
                 <MenuItem Header="{DynamicResource Tb_Forward}" Click="BtnForwardSms_Click"/>
-                <MenuItem Header="标记为未读 / Mark Unread" Click="BtnMarkUnread_Click"/>
+                <MenuItem Header="{DynamicResource Menu_MarkUnread}" Click="BtnMarkUnread_Click"/>
                 <Separator/>
                 <MenuItem Header="{DynamicResource Tb_Sync}" Click="BtnSyncSms_Click"/>
                 <MenuItem Header="{DynamicResource Tb_Delete}" Click="BtnDeleteSms_Click"/>
             </MenuItem>
             <MenuItem Header="{DynamicResource Menu_Contacts}">
                 <MenuItem Header="{DynamicResource Contacts_New}" Click="BtnNewContact_Click"/>
-                <MenuItem Header="导入 CSV / Import CSV..." Click="MenuImportContacts_Click"/>
-                <MenuItem Header="导出 CSV / Export CSV..." Click="MenuExportContacts_Click"/>
+                <MenuItem Header="{DynamicResource Menu_ImportContactsCsv}" Click="MenuImportContacts_Click"/>
+                <MenuItem Header="{DynamicResource Menu_ExportContactsCsv}" Click="MenuExportContacts_Click"/>
             </MenuItem>
             <MenuItem Header="{DynamicResource Menu_Tools}">
                 <MenuItem Header="{DynamicResource Menu_Connect}" Click="BtnConnect_Click"/>
@@ -348,10 +348,18 @@
                                 </DataGrid.RowStyle>
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="72"/>
-                                    <DataGridTextColumn Header="时间" Binding="{Binding DisplayTime}" Width="148"/>
-                                    <DataGridTextColumn Header="发件人 / 收件人" Binding="{Binding DisplaySender}" Width="170"/>
-                                    <DataGridTextColumn Header="状态" Binding="{Binding Status}" Width="70"/>
-                                    <DataGridTextColumn Header="短信内容" Binding="{Binding PreviewBody}" Width="*"/>
+                                    <DataGridTextColumn Binding="{Binding DisplayTime}" Width="148">
+                                        <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Col_Time}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn Binding="{Binding DisplaySender}" Width="170">
+                                        <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Col_SenderRecipient}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn Binding="{Binding Status}" Width="70">
+                                        <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Col_Status}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                    </DataGridTextColumn>
+                                    <DataGridTextColumn Binding="{Binding PreviewBody}" Width="*">
+                                        <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Col_Body}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                    </DataGridTextColumn>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </DockPanel>
@@ -368,18 +376,18 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" Orientation="Vertical" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock x:Name="DetailSenderText" Text="未选择短信" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="DetailSenderText" Text="{DynamicResource Detail_NoneSelected}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <TextBlock x:Name="DetailPhoneText" Text="" Opacity="0.7" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
                                     <TextBlock x:Name="DetailMetaText" Text="" FontSize="12" Opacity="0.65" Margin="0,2,0,0"/>
                                 </StackPanel>
 
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="BtnCopyCode" Content="复制验证码" Visibility="Collapsed"
+                                    <Button x:Name="BtnCopyCode" Content="{DynamicResource Detail_CopyCode}" Visibility="Collapsed"
                                             Click="BtnCopyCode_Click" Margin="0,0,6,0" Padding="10,4"/>
-                                    <Button Content="回复" Click="BtnReplySms_Click" Margin="0,0,6,0" Padding="12,4"/>
-                                    <Button Content="转发" Click="BtnForwardSms_Click" Margin="0,0,6,0" Padding="12,4"/>
-                                    <Button Content="删除" Click="BtnDeleteSms_Click" Padding="12,4"/>
+                                    <Button Content="{DynamicResource Tb_Reply}" Click="BtnReplySms_Click" Margin="0,0,6,0" Padding="12,4"/>
+                                    <Button Content="{DynamicResource Tb_Forward}" Click="BtnForwardSms_Click" Margin="0,0,6,0" Padding="12,4"/>
+                                    <Button Content="{DynamicResource Tb_Delete}" Click="BtnDeleteSms_Click" Padding="12,4"/>
                                 </StackPanel>
                             </Grid>
 
@@ -403,15 +411,21 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="WWAN 设备与网络状态" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                            <Button Grid.Column="1" Content="刷新状态" Click="BtnRefreshStatus_Click" Padding="12,4"/>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Status_Title}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Content="{DynamicResource Status_Refresh}" Click="BtnRefreshStatus_Click" Padding="12,4"/>
                         </Grid>
                         <DataGrid x:Name="StatusDataGrid" CellStyle="{StaticResource CenteredDataGridCellStyle}" AutoGenerateColumns="False" IsReadOnly="True"
                                   HeadersVisibility="Column" Background="Transparent" BorderThickness="0">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="分类" Binding="{Binding Category}" Width="120"/>
-                                <DataGridTextColumn Header="项目" Binding="{Binding Name}" Width="180"/>
-                                <DataGridTextColumn Header="当前值" Binding="{Binding Value}" Width="*"/>
+                                <DataGridTextColumn Binding="{Binding Category}" Width="140">
+                                    <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Col_Category}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Name}" Width="190">
+                                    <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Col_Item}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Value}" Width="*">
+                                    <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Col_Value}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                </DataGridTextColumn>
                             </DataGrid.Columns>
                         </DataGrid>
                     </DockPanel>
@@ -425,8 +439,8 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="设备详细信息" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                            <Button Grid.Column="1" Content="复制全部信息" Click="BtnCopyDeviceInfo_Click" Padding="12,4"/>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Device_Title}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Content="{DynamicResource Device_CopyAll}" Click="BtnCopyDeviceInfo_Click" Padding="12,4"/>
                         </Grid>
                         <TextBox x:Name="DeviceLogBox" IsReadOnly="True" TextWrapping="Wrap"
                                  VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="13"/>
@@ -441,22 +455,30 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="通讯录" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Nav_Contacts}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                <Button Content="新建联系人" Click="BtnNewContact_Click" Margin="0,0,6,0" Padding="10,4"/>
-                                <Button Content="编辑" Click="BtnEditContact_Click" Margin="0,0,6,0" Padding="10,4"/>
-                                <Button Content="发短信" Click="BtnSmsToContact_Click" Margin="0,0,6,0" Padding="10,4"/>
-                                <Button Content="删除" Click="BtnDeleteContact_Click" Padding="10,4"/>
+                                <Button Content="{DynamicResource Contacts_New}" Click="BtnNewContact_Click" Margin="0,0,6,0" Padding="10,4"/>
+                                <Button Content="{DynamicResource Contacts_Edit}" Click="BtnEditContact_Click" Margin="0,0,6,0" Padding="10,4"/>
+                                <Button Content="{DynamicResource Contacts_SendSms}" Click="BtnSmsToContact_Click" Margin="0,0,6,0" Padding="10,4"/>
+                                <Button Content="{DynamicResource Tb_Delete}" Click="BtnDeleteContact_Click" Padding="10,4"/>
                             </StackPanel>
                         </Grid>
                         <DataGrid x:Name="ContactsDataGrid" CellStyle="{StaticResource CenteredDataGridCellStyle}" AutoGenerateColumns="False" IsReadOnly="True"
                                   SelectionMode="Single" HeadersVisibility="Column" Background="Transparent" BorderThickness="0"
                                   MouseDoubleClick="ContactsDataGrid_MouseDoubleClick">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="显示名称" Binding="{Binding DisplayName}" Width="140"/>
-                                <DataGridTextColumn Header="号码" Binding="{Binding PhoneNumber}" Width="140"/>
-                                <DataGridTextColumn Header="分组" Binding="{Binding Group}" Width="90"/>
-                                <DataGridTextColumn Header="备注" Binding="{Binding Notes}" Width="*"/>
+                                <DataGridTextColumn Binding="{Binding DisplayName}" Width="140">
+                                    <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Col_DisplayName}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding PhoneNumber}" Width="140">
+                                    <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Col_Phone}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Group}" Width="90">
+                                    <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Col_Group}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Notes}" Width="*">
+                                    <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Col_Notes}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                </DataGridTextColumn>
                             </DataGrid.Columns>
                         </DataGrid>
                     </DockPanel>
@@ -470,11 +492,11 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="程序运行日志" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Log_Title}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <CheckBox x:Name="DebugLogCheckBox" Content="{DynamicResource Log_Debug}" VerticalAlignment="Center"
                                           Margin="0,0,12,0" Checked="DebugLogCheckBox_Changed" Unchecked="DebugLogCheckBox_Changed"/>
-                                <Button Content="复制日志" Click="BtnCopyLog_Click" Margin="0,0,6,0" Padding="10,4"/>
+                                <Button Content="{DynamicResource Log_Copy}" Click="BtnCopyLog_Click" Margin="0,0,6,0" Padding="10,4"/>
                                 <Button Content="{DynamicResource Log_Clear}" Click="BtnClearLog_Click" Padding="10,4"/>
                             </StackPanel>
                         </Grid>

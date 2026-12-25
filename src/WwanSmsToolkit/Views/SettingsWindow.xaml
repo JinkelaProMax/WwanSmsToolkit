@@ -115,33 +115,33 @@
                                         VerticalAlignment="Center" ValueChanged="SliderBg_ValueChanged"/>
                                 <TextBlock x:Name="TxtBgBlurVal" Grid.Column="2" Text="8px" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
-                            <TextBlock x:Name="TxtBgSliderHint" Text="提示：不透明度与模糊度仅在选择「自定义软件背景图」后生效，拖动即可实时预览。"
+                            <TextBlock x:Name="TxtBgSliderHint" Text="{DynamicResource Set_BgSliderHint}"
                                        FontSize="11.5" Opacity="0.6" TextWrapping="Wrap" Margin="0,0,0,6"/>
                         </StackPanel>
 
                         <!-- 短信 -->
                         <StackPanel x:Name="PanelSms" Visibility="Collapsed">
-                            <TextBlock Text="短信收发设置" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
-                            <CheckBox x:Name="ChkDeliveryReport" Content="发送时请求送达报告" Margin="0,0,0,8"/>
-                            <CheckBox x:Name="ChkSaveSent" Content="保存已发送短信副本" Margin="0,0,0,8"/>
-                            <CheckBox x:Name="ChkConfirmSend" Content="发送短信前弹出确认提示" Margin="0,0,0,8"/>
-                            <CheckBox x:Name="ChkPolling" Content="启用备用接收轮询定时器（当驱动不主动推送时使用）" Margin="0,0,0,8"/>
+                            <TextBlock Text="{DynamicResource Set_SmsTitle}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                            <CheckBox x:Name="ChkDeliveryReport" Content="{DynamicResource Set_SmsDeliveryReport}" Margin="0,0,0,8"/>
+                            <CheckBox x:Name="ChkSaveSent" Content="{DynamicResource Set_SmsSaveSent}" Margin="0,0,0,8"/>
+                            <CheckBox x:Name="ChkConfirmSend" Content="{DynamicResource Set_SmsConfirmSend}" Margin="0,0,0,8"/>
+                            <CheckBox x:Name="ChkPolling" Content="{DynamicResource Set_SmsPolling}" Margin="0,0,0,8"/>
                         </StackPanel>
 
                         <!-- 通知 -->
                         <StackPanel x:Name="PanelNotification" Visibility="Collapsed">
-                            <TextBlock Text="系统通知设置" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
-                            <CheckBox x:Name="ChkToast" Content="收到新短信时显示系统通知" Margin="0,0,0,8"/>
-                            <CheckBox x:Name="ChkBalloon" Content="启用托盘气泡提醒" Margin="0,0,0,8"/>
-                            <CheckBox x:Name="ChkDataClassNotify" Content="5G / 4G 数据类别变更时通知" Margin="0,0,0,8"/>
+                            <TextBlock Text="{DynamicResource Set_NotifyTitle}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                            <CheckBox x:Name="ChkToast" Content="{DynamicResource Set_NotifyToast}" Margin="0,0,0,8"/>
+                            <CheckBox x:Name="ChkBalloon" Content="{DynamicResource Set_NotifyBalloon}" Margin="0,0,0,8"/>
+                            <CheckBox x:Name="ChkDataClassNotify" Content="{DynamicResource Set_NotifyDataClass}" Margin="0,0,0,8"/>
                         </StackPanel>
 
                         <!-- 网络与 USSD -->
                         <StackPanel x:Name="PanelNetwork" Visibility="Collapsed">
-                            <TextBlock Text="网络与 USSD 设置" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
-                            <CheckBox x:Name="ChkShowSignal" Content="在底部状态栏显示信号强度格数" Margin="0,0,0,8"/>
-                            <CheckBox x:Name="ChkUssdKeyboard" Content="在 USSD 窗口显示虚拟数字键盘" Margin="0,0,0,8"/>
-                            <CheckBox x:Name="ChkUssdBigEndian" Content="USSD 使用 UCS2 大端序 (Big-Endian)" Margin="0,0,0,8"/>
+                            <TextBlock Text="{DynamicResource Set_NetworkTitle}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                            <CheckBox x:Name="ChkShowSignal" Content="{DynamicResource Set_ShowSignal}" Margin="0,0,0,8"/>
+                            <CheckBox x:Name="ChkUssdKeyboard" Content="{DynamicResource Set_UssdKeyboard}" Margin="0,0,0,8"/>
+                            <CheckBox x:Name="ChkUssdBigEndian" Content="{DynamicResource Set_UssdBigEndian}" Margin="0,0,0,8"/>
                         </StackPanel>
 
                         <!-- 备份 / 恢复 -->
@@ -160,7 +160,7 @@
                                         HorizontalAlignment="Left" MinWidth="175" Padding="16,7"/>
                             </StackPanel>
 
-                            <TextBlock Text="说明：备份将自动保存至软件根目录 backups 文件夹；恢复/导入支持自动识别本软件备份文件。"
+                            <TextBlock Text="{DynamicResource Set_BackupHint}"
                                        Opacity="0.65" TextWrapping="Wrap" FontSize="12" Margin="0,2,0,8"/>
                             <TextBlock x:Name="TxtDbStatusHint" Text="" Opacity="0.8" TextWrapping="Wrap"/>
                         </StackPanel>
@@ -168,7 +168,7 @@
                         <!-- 扩展模块 -->
                         <StackPanel x:Name="PanelModules" Visibility="Collapsed">
                             <TextBlock Text="{DynamicResource Set_ModulesTitle}" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                            <TextBlock Text="勾选要加载的扩展模块；取消勾选后，该模块将从左侧「功能与扩展」导航栏隐藏并暂停后台轮询。"
+                            <TextBlock Text="{DynamicResource Set_ModulesDesc}"
                                        TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,12"/>
                             <StackPanel x:Name="ModulesTogglePanel"/>
                         </StackPanel>

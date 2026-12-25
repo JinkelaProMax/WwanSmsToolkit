@@ -25,6 +25,9 @@
     <sys:String x:Key="Menu_ProbeCap">Probe: Detect 5G / QMI / AT Capabilities</sys:String>
     <sys:String x:Key="Menu_ProbeQmi">Probe: QMI 5G Read-Only Handshake</sys:String>
     <sys:String x:Key="Menu_EmulateSms">Debug: Emulate Incoming SMS</sys:String>
+    <sys:String x:Key="Menu_MarkUnread">Mark as Unread</sys:String>
+    <sys:String x:Key="Menu_ImportContactsCsv">Import CSV...</sys:String>
+    <sys:String x:Key="Menu_ExportContactsCsv">Export CSV...</sys:String>
 
     <!-- Toolbar -->
     <sys:String x:Key="Tb_New">New</sys:String>
@@ -56,7 +59,15 @@
     <sys:String x:Key="Col_SenderRecipient">Sender / Recipient</sys:String>
     <sys:String x:Key="Col_Status">Status</sys:String>
     <sys:String x:Key="Col_Body">Message</sys:String>
+    <sys:String x:Key="Col_Category">Category</sys:String>
+    <sys:String x:Key="Col_Item">Item</sys:String>
+    <sys:String x:Key="Col_Value">Value</sys:String>
+    <sys:String x:Key="Col_DisplayName">Display Name</sys:String>
+    <sys:String x:Key="Col_Phone">Phone</sys:String>
+    <sys:String x:Key="Col_Group">Group</sys:String>
+    <sys:String x:Key="Col_Notes">Notes</sys:String>
     <sys:String x:Key="Detail_NoneSelected">No message selected</sys:String>
+    <sys:String x:Key="Detail_CopyCode">Copy OTP</sys:String>
     <sys:String x:Key="Status_Title">WWAN Device &amp; Network Status</sys:String>
     <sys:String x:Key="Status_Refresh">Refresh</sys:String>
     <sys:String x:Key="Device_Title">Device Diagnostics</sys:String>
@@ -66,6 +77,7 @@
     <sys:String x:Key="Contacts_SendSms">Send SMS</sys:String>
     <sys:String x:Key="Log_Title">Application Log</sys:String>
     <sys:String x:Key="Log_Debug">Debug Mode</sys:String>
+    <sys:String x:Key="Log_Copy">Copy Log</sys:String>
     <sys:String x:Key="Log_Clear">Clear Log</sys:String>
 
     <!-- Settings Window -->
@@ -97,17 +109,38 @@
     <sys:String x:Key="Set_ClearBg">Clear</sys:String>
     <sys:String x:Key="Set_BgOpacity">Wallpaper Opacity:</sys:String>
     <sys:String x:Key="Set_BgBlur">Wallpaper Blur:</sys:String>
+    <sys:String x:Key="Set_BgSliderHint">Tip: Opacity &amp; blur only apply when a custom wallpaper image is selected, with live preview.</sys:String>
+    <sys:String x:Key="Set_SmsTitle">SMS Preferences</sys:String>
+    <sys:String x:Key="Set_SmsDeliveryReport">Request delivery report when sending</sys:String>
+    <sys:String x:Key="Set_SmsSaveSent">Save a copy of sent messages</sys:String>
+    <sys:String x:Key="Set_SmsConfirmSend">Prompt for confirmation before sending SMS</sys:String>
+    <sys:String x:Key="Set_SmsPolling">Enable fallback polling timer (when driver does not push events)</sys:String>
+    <sys:String x:Key="Set_NotifyTitle">Notification Settings</sys:String>
+    <sys:String x:Key="Set_NotifyToast">Show system notification on incoming SMS</sys:String>
+    <sys:String x:Key="Set_NotifyBalloon">Enable system tray balloon alerts</sys:String>
+    <sys:String x:Key="Set_NotifyDataClass">Notify when 5G / 4G data class changes</sys:String>
+    <sys:String x:Key="Set_NetworkTitle">Network &amp; USSD Settings</sys:String>
+    <sys:String x:Key="Set_ShowSignal">Show signal strength bars in status bar</sys:String>
+    <sys:String x:Key="Set_UssdKeyboard">Show virtual numeric keypad in USSD window</sys:String>
+    <sys:String x:Key="Set_UssdBigEndian">Use UCS2 Big-Endian for USSD</sys:String>
     <sys:String x:Key="Set_BackupTitle">Backup / Restore</sys:String>
     <sys:String x:Key="Set_DbPathLabel">Database storage directory (default: &lt;AppRoot&gt;\DB):</sys:String>
     <sys:String x:Key="Set_OpenDir">Open Folder</sys:String>
     <sys:String x:Key="Set_BackupBtn">Backup Database</sys:String>
     <sys:String x:Key="Set_RestoreBtn">Restore / Import Database...</sys:String>
+    <sys:String x:Key="Set_BackupHint">Note: Backups are saved automatically to &lt;AppRoot&gt;\backups; Restore auto-detects supported backup files.</sys:String>
     <sys:String x:Key="Set_ModulesTitle">Extension Modules Manager</sys:String>
+    <sys:String x:Key="Set_ModulesDesc">Check modules to load; unchecking hides the module from the sidebar and pauses its background polling.</sys:String>
     <sys:String x:Key="Btn_Apply">Apply</sys:String>
     <sys:String x:Key="Btn_Ok">OK</sys:String>
     <sys:String x:Key="Btn_Cancel">Cancel</sys:String>
+    <sys:String x:Key="Btn_Save">Save</sys:String>
+    <sys:String x:Key="Btn_Close">Close</sys:String>
 
     <!-- 5G CPE Console -->
+    <sys:String x:Key="Cpe_LockedTitle">5G CPE Console is Locked</sys:String>
+    <sys:String x:Key="Cpe_LockedDesc">To protect incompatible WWAN modems from unintended RF commands, this module requires passing both built-in read-only probes before unlocking:</sys:String>
+    <sys:String x:Key="Cpe_UnlockBtn">Run Both Probes &amp; Unlock</sys:String>
     <sys:String x:Key="Cpe_Title">5G CPE Console (Qualcomm QMI Native)</sys:String>
     <sys:String x:Key="Cpe_AutoRefresh">Auto Refresh (5s)</sys:String>
     <sys:String x:Key="Cpe_RefreshNow">Refresh Now</sys:String>
@@ -116,4 +149,110 @@
     <sys:String x:Key="Cpe_Tab_Gnss">GNSS / GPS</sys:String>
     <sys:String x:Key="Cpe_Tab_Hw">SIM &amp; Hardware</sys:String>
     <sys:String x:Key="Cpe_Tab_Forward">SMS Forwarding</sys:String>
+    <sys:String x:Key="Cpe_SimInfoCard">SIM / Slot Info</sys:String>
+    <sys:String x:Key="Cpe_SimCarrier">SIM Carrier:</sys:String>
+    <sys:String x:Key="Cpe_PhoneNum">Phone Number:</sys:String>
+    <sys:String x:Key="Cpe_WdsCard">Network Carrier &amp; Data Bearer (WDS)</sys:String>
+    <sys:String x:Key="Cpe_NegRate">Link Rate:</sys:String>
+    <sys:String x:Key="Cpe_ServingCellCard">Serving Cell</sys:String>
+    <sys:String x:Key="Cpe_DataNet">Network:</sys:String>
+    <sys:String x:Key="Cpe_CellType">Cell Type:</sys:String>
+    <sys:String x:Key="Cpe_ChartTitle">Live Signal Waveform (RSRP / SINR)</sys:String>
+    <sys:String x:Key="Cpe_ChartRsrpLegend">RSRP (Left dBm)</sys:String>
+    <sys:String x:Key="Cpe_ChartSinrLegend">SINR (Right dB)</sys:String>
+    <sys:String x:Key="Cpe_HandoverTitle">Cell / Band Handover Log</sys:String>
+
+    <!-- 5G CPE Band Lock -->
+    <sys:String x:Key="Cpe_RatTitle">Preferred Network Mode (RAT)</sys:String>
+    <sys:String x:Key="Cpe_RatAuto">Auto (5G + 4G)</sys:String>
+    <sys:String x:Key="Cpe_Rat5G">5G Only (NR5G)</sys:String>
+    <sys:String x:Key="Cpe_Rat4G">4G Only (LTE)</sys:String>
+    <sys:String x:Key="Cpe_NrBandsTitle">5G NR Band Lock (unchecked = no NR band restriction):</sys:String>
+    <sys:String x:Key="Cpe_LteBandsTitle">4G LTE Band Lock (unchecked = no LTE band restriction):</sys:String>
+    <sys:String x:Key="Cpe_ApplyLock">Apply RAT / Band Settings</sys:String>
+    <sys:String x:Key="Cpe_ResetBands">Reset All Bands to Default</sys:String>
+    <sys:String x:Key="Cpe_LockHint">Note: Locking bands triggers a brief network re-scan. If signal is lost, click "Reset All Bands to Default".</sys:String>
+
+    <!-- 5G CPE GNSS -->
+    <sys:String x:Key="Cpe_GnssCard">GNSS Telemetry</sys:String>
+    <sys:String x:Key="Cpe_GnssStart">Start GNSS</sys:String>
+    <sys:String x:Key="Cpe_GnssStop">Stop GNSS</sys:String>
+    <sys:String x:Key="Cpe_GnssCoord">Datum:</sys:String>
+    <sys:String x:Key="Cpe_GnssState">Fix Status:</sys:String>
+    <sys:String x:Key="Cpe_GnssLon">Longitude:</sys:String>
+    <sys:String x:Key="Cpe_GnssLat">Latitude:</sys:String>
+    <sys:String x:Key="Cpe_GnssMode">Constellations:</sys:String>
+    <sys:String x:Key="Cpe_GnssAcc">Accuracy (m):</sys:String>
+    <sys:String x:Key="Cpe_GnssAlt">Altitude (m):</sys:String>
+    <sys:String x:Key="Cpe_GnssHeading">Heading (°):</sys:String>
+    <sys:String x:Key="Cpe_GnssSpeed">Speed (m/s):</sys:String>
+    <sys:String x:Key="Cpe_GnssCopy">Copy Coords</sys:String>
+    <sys:String x:Key="Cpe_GnssMap">View on Map</sys:String>
+    <sys:String x:Key="Cpe_SkyplotTitle">Satellite Skyplot</sys:String>
+    <sys:String x:Key="Cpe_SatListTitle">Satellites</sys:String>
+    <sys:String x:Key="Cpe_Col_Azim">Azimuth</sys:String>
+    <sys:String x:Key="Cpe_Col_Elev">Elev.</sys:String>
+    <sys:String x:Key="Cpe_Col_Flag">Flag</sys:String>
+    <sys:String x:Key="Cpe_Col_Sys">System</sys:String>
+    <sys:String x:Key="Cpe_Col_Snr">C/N0</sys:String>
+    <sys:String x:Key="Cpe_Col_Alm">Alm</sys:String>
+    <sys:String x:Key="Cpe_Col_Eph">Eph</sys:String>
+    <sys:String x:Key="Cpe_Col_Used">Used</sys:String>
+
+    <!-- 5G CPE SIM / Hardware -->
+    <sys:String x:Key="Cpe_HwCard">Modem Thermals &amp; RF SAR Power (QMI TS / SAR / NAS)</sys:String>
+    <sys:String x:Key="Cpe_HwRefresh">Refresh Hardware</sys:String>
+    <sys:String x:Key="Cpe_SarState">SAR Power State:</sys:String>
+    <sys:String x:Key="Cpe_TxPower">RF Tx Power:</sys:String>
+    <sys:String x:Key="Cpe_Temps">Thermal Sensors:</sys:String>
+    <sys:String x:Key="Cpe_SlotsCard">SIM / eSIM Multi-Slot Status (QMI UIM)</sys:String>
+    <sys:String x:Key="Cpe_Slot1">Switch to Slot 1</sys:String>
+    <sys:String x:Key="Cpe_Slot2">Switch to Slot 2 (eSIM)</sys:String>
+    <sys:String x:Key="Cpe_WinCellular">Windows Cellular Settings</sys:String>
+    <sys:String x:Key="Cpe_Col_Slot">Slot</sys:String>
+    <sys:String x:Key="Cpe_Col_PhysState">Physical State</sys:String>
+    <sys:String x:Key="Cpe_Col_LogState">Active State</sys:String>
+    <sys:String x:Key="Cpe_FccCard">FCC Lock &amp; Hardware Whitelist Check (QMI DMS)</sys:String>
+    <sys:String x:Key="Cpe_FccBtn">Check FCC Lock</sys:String>
+    <sys:String x:Key="Cpe_FccHint">Click "Check FCC Lock" to inspect OEM model, FCC lock profile, Online/LPM state, and hardware VID/PID.</sys:String>
+    <sys:String x:Key="Cpe_CarrierLockCard">SIM Carrier Network Lock Check (QMI UIM)</sys:String>
+    <sys:String x:Key="Cpe_CarrierLockBtn">Check Carrier Lock</sys:String>
+    <sys:String x:Key="Cpe_CarrierLockHint">Click "Check Carrier Lock" to query Network Personalization lock state and firmware carrier tag.</sys:String>
+    <sys:String x:Key="Cpe_VoiceCard">Cellular Voice / Call Test (QMI VOICE)</sys:String>
+    <sys:String x:Key="Cpe_VoiceProbeBtn">Probe Voice</sys:String>
+    <sys:String x:Key="Cpe_DialPlaceholder">Enter test number (e.g. carrier hotline or your phone)</sys:String>
+    <sys:String x:Key="Cpe_DialBtn">Dial</sys:String>
+    <sys:String x:Key="Cpe_AnswerBtn">Answer</sys:String>
+    <sys:String x:Key="Cpe_HangupBtn">Hang Up</sys:String>
+    <sys:String x:Key="Cpe_CallStateBtn">Call State</sys:String>
+    <sys:String x:Key="Cpe_VoiceHint">Enter a number and click "Dial" to test cellular voice signaling and audio path.</sys:String>
+
+    <!-- 5G CPE SMS Forwarding -->
+    <sys:String x:Key="Cpe_FwdEnable">Automatically forward incoming SMS via Webhook</sys:String>
+    <sys:String x:Key="Cpe_FwdUrlLabel">Webhook URL (compatible with WeCom, DingTalk, Feishu, Bark, or custom JSON POST):</sys:String>
+    <sys:String x:Key="Cpe_FwdKwLabel">Keyword Filter (optional, comma-separated; leave empty to forward all):</sys:String>
+    <sys:String x:Key="Cpe_FwdSave">Save Forwarding Settings</sys:String>
+    <sys:String x:Key="Cpe_FwdTest">Send Test Notification</sys:String>
+
+    <!-- Auxiliary Dialogs -->
+    <sys:String x:Key="About_Title">About WWAN SMS Toolkit</sys:String>
+    <sys:String x:Key="About_GithubLabel">GitHub Repository: </sys:String>
+    <sys:String x:Key="Msg_WindowTitle">Compose SMS</sys:String>
+    <sys:String x:Key="Msg_Header">New / Send SMS</sys:String>
+    <sys:String x:Key="Msg_Recipient">To:</sys:String>
+    <sys:String x:Key="Msg_BodyLabel">Message:</sys:String>
+    <sys:String x:Key="Msg_Encoding">Encoding: </sys:String>
+    <sys:String x:Key="Msg_CharCount">Chars: </sys:String>
+    <sys:String x:Key="Msg_Parts">Parts: </sys:String>
+    <sys:String x:Key="Msg_SaveDraft">Save Draft</sys:String>
+    <sys:String x:Key="Msg_SaveTemplate">Save Template</sys:String>
+    <sys:String x:Key="Msg_Send">Send</sys:String>
+    <sys:String x:Key="Contact_WindowTitle">Contact Details</sys:String>
+    <sys:String x:Key="Contact_Header">Contact</sys:String>
+    <sys:String x:Key="Contact_FirstName">First Name:</sys:String>
+    <sys:String x:Key="Contact_MiddleName">Middle Name:</sys:String>
+    <sys:String x:Key="Contact_FamilyName">Last Name:</sys:String>
+    <sys:String x:Key="Ussd_WindowTitle">USSD Session</sys:String>
+    <sys:String x:Key="Ussd_Header">Interactive USSD Session</sys:String>
+    <sys:String x:Key="Ussd_Clear">Clear</sys:String>
 </ResourceDictionary>

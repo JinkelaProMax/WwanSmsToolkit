@@ -588,12 +588,16 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
             {
                 _activeRadio.get_SoftwareRadioState(out var sw);
                 _activeRadio.get_HardwareRadioState(out var hw);
-                Status.RadioState = $"软件: {(sw == MBN_RADIO.MBN_RADIO_ON ? "开" : "关")} / 硬件: {(hw == MBN_RADIO.MBN_RADIO_ON ? "开" : "关")}";
+                Status.RadioState = LocalizationService.L(
+                    $"软件: {(sw == MBN_RADIO.MBN_RADIO_ON ? "开" : "关")} / 硬件: {(hw == MBN_RADIO.MBN_RADIO_ON ? "开" : "关")}",
+                    $"Software: {(sw == MBN_RADIO.MBN_RADIO_ON ? "On" : "Off")} / Hardware: {(hw == MBN_RADIO.MBN_RADIO_ON ? "On" : "Off")}");
             }
 
             if (_activeSms != null && _activeSms.GetSmsStatus(out var smsSt) == 0)
             {
-                Status.SmsStoreStatus = $"Flag=0x{smsSt.flag:X}, 最新索引={smsSt.messageIndex}";
+                Status.SmsStoreStatus = LocalizationService.L(
+                    $"Flag=0x{smsSt.flag:X}, 最新索引={smsSt.messageIndex}",
+                    $"Flag=0x{smsSt.flag:X}, Latest Index={smsSt.messageIndex}");
             }
         }
         catch (Exception ex)
@@ -636,44 +640,46 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
 
     public List<StatusKeyValueItem> GetStatusRows()
     {
+        static string L(string zh, string en) => LocalizationService.L(zh, en);
+
         string rsrpDesc = Status.EffectiveRsrpDbm.HasValue
             ? $"{(Status.IsRsrpEstimated ? "≈" : "")}{Status.EffectiveRsrpDbm.Value} dBm"
             : "-";
 
         var rows = new List<StatusKeyValueItem>
         {
-            new() { Category = "硬件设备", Name = "制造商", Value = Status.Manufacturer },
-            new() { Category = "硬件设备", Name = "型号", Value = Status.Model },
-            new() { Category = "硬件设备", Name = "固件版本", Value = Status.Firmware },
-            new() { Category = "硬件设备", Name = "设备 ID (IMEI)", Value = Status.DeviceId },
-            new() { Category = "硬件设备", Name = "接口 GUID", Value = Status.InterfaceId },
-            new() { Category = "SIM / eSIM", Name = "就绪状态", Value = Status.ReadyState },
+            new() { Category = L("硬件设备", "Hardware"), Name = L("制造商", "Manufacturer"), Value = Status.Manufacturer },
+            new() { Category = L("硬件设备", "Hardware"), Name = L("型号", "Model"), Value = Status.Model },
+            new() { Category = L("硬件设备", "Hardware"), Name = L("固件版本", "Firmware"), Value = Status.Firmware },
+            new() { Category = L("硬件设备", "Hardware"), Name = L("设备 ID (IMEI)", "Device ID (IMEI)"), Value = Status.DeviceId },
+            new() { Category = L("硬件设备", "Hardware"), Name = L("接口 GUID", "Interface GUID"), Value = Status.InterfaceId },
+            new() { Category = "SIM / eSIM", Name = L("就绪状态", "Ready State"), Value = Status.ReadyState },
             new() { Category = "SIM / eSIM", Name = "IMSI", Value = Status.SubscriberId },
             new() { Category = "SIM / eSIM", Name = "ICCID", Value = Status.SimIccId },
-            new() { Category = "SIM / eSIM", Name = "本机号码", Value = Status.PhoneNumber },
-            new() { Category = "移动网络", Name = "运营商", Value = $"{Status.ProviderName} ({Status.ProviderId})" },
-            new() { Category = "移动网络", Name = "注册状态", Value = Status.RegisterState },
-            new() { Category = "移动网络", Name = "当前数据类别", Value = Status.DataClass },
-            new() { Category = "移动网络", Name = "综合信号强度", Value = $"{Status.SignalStrengthPercent}% ({rsrpDesc}, RawRSSI={Status.RawRssi})" },
-            new() { Category = "移动网络", Name = "射频开关状态", Value = Status.RadioState },
+            new() { Category = "SIM / eSIM", Name = L("本机号码", "Phone Number"), Value = Status.PhoneNumber },
+            new() { Category = L("移动网络", "Cellular"), Name = L("运营商", "Carrier"), Value = $"{Status.ProviderName} ({Status.ProviderId})" },
+            new() { Category = L("移动网络", "Cellular"), Name = L("注册状态", "Registration"), Value = Status.RegisterState },
+            new() { Category = L("移动网络", "Cellular"), Name = L("当前数据类别", "Data Class"), Value = Status.DataClass },
+            new() { Category = L("移动网络", "Cellular"), Name = L("综合信号强度", "Signal Strength"), Value = $"{Status.SignalStrengthPercent}% ({rsrpDesc}, RawRSSI={Status.RawRssi})" },
+            new() { Category = L("移动网络", "Cellular"), Name = L("射频开关状态", "Radio State"), Value = Status.RadioState },
         };
 
         if (!string.IsNullOrEmpty(Status.NrBand) || Status.NrRsrpDbm.HasValue)
         {
-            rows.Add(new() { Category = "5G NR 射频", Name = "NR 频段 (Band)", Value = $"{Status.NrBand} (NR-ARFCN={Status.NrArfcn})" });
-            rows.Add(new() { Category = "5G NR 射频", Name = "NR RSRP", Value = Status.NrRsrpDbm.HasValue ? $"{Status.NrRsrpDbm.Value} dBm" : "-" });
-            rows.Add(new() { Category = "5G NR 射频", Name = "NR RSRQ / SINR", Value = $"RSRQ: {(Status.NrRsrqDb.HasValue ? $"{Status.NrRsrqDb.Value:0.#} dB" : "-")}  |  SINR: {(Status.NrSinrDb.HasValue ? $"{Status.NrSinrDb.Value:0.#} dB" : "-")}" });
-            rows.Add(new() { Category = "5G NR 射频", Name = "NR PCI / TAC / NCI", Value = $"PCI={Status.NrPci?.ToString() ?? "-"}, TAC={Status.NrTac?.ToString() ?? "-"}, NCI={Status.NrNci?.ToString() ?? "-"}" });
+            rows.Add(new() { Category = L("5G NR 射频", "5G NR RF"), Name = L("NR 频段 (Band)", "NR Band"), Value = $"{Status.NrBand} (NR-ARFCN={Status.NrArfcn})" });
+            rows.Add(new() { Category = L("5G NR 射频", "5G NR RF"), Name = "NR RSRP", Value = Status.NrRsrpDbm.HasValue ? $"{Status.NrRsrpDbm.Value} dBm" : "-" });
+            rows.Add(new() { Category = L("5G NR 射频", "5G NR RF"), Name = "NR RSRQ / SINR", Value = $"RSRQ: {(Status.NrRsrqDb.HasValue ? $"{Status.NrRsrqDb.Value:0.#} dB" : "-")}  |  SINR: {(Status.NrSinrDb.HasValue ? $"{Status.NrSinrDb.Value:0.#} dB" : "-")}" });
+            rows.Add(new() { Category = L("5G NR 射频", "5G NR RF"), Name = "NR PCI / TAC / NCI", Value = $"PCI={Status.NrPci?.ToString() ?? "-"}, TAC={Status.NrTac?.ToString() ?? "-"}, NCI={Status.NrNci?.ToString() ?? "-"}" });
         }
 
         if (!string.IsNullOrEmpty(Status.LteBand) || Status.LteRsrpDbm.HasValue)
         {
-            rows.Add(new() { Category = "4G LTE 锚点/小区", Name = "LTE 频段 (Band)", Value = $"{Status.LteBand} (EARFCN={Status.LteEarfcn})" });
-            rows.Add(new() { Category = "4G LTE 锚点/小区", Name = "LTE RSRP / RSRQ", Value = $"RSRP: {(Status.LteRsrpDbm.HasValue ? $"{Status.LteRsrpDbm.Value} dBm" : "-")}  |  RSRQ: {(Status.LteRsrqDb.HasValue ? $"{Status.LteRsrqDb.Value} dB" : "-")}" });
-            rows.Add(new() { Category = "4G LTE 锚点/小区", Name = "LTE PCI / TAC / CellID", Value = $"PCI={Status.LtePci?.ToString() ?? "-"}, TAC={Status.LteTac?.ToString() ?? "-"}, CellID={Status.LteCellId?.ToString() ?? "-"}" });
+            rows.Add(new() { Category = L("4G LTE 锚点/小区", "4G LTE Cell"), Name = L("LTE 频段 (Band)", "LTE Band"), Value = $"{Status.LteBand} (EARFCN={Status.LteEarfcn})" });
+            rows.Add(new() { Category = L("4G LTE 锚点/小区", "4G LTE Cell"), Name = "LTE RSRP / RSRQ", Value = $"RSRP: {(Status.LteRsrpDbm.HasValue ? $"{Status.LteRsrpDbm.Value} dBm" : "-")}  |  RSRQ: {(Status.LteRsrqDb.HasValue ? $"{Status.LteRsrqDb.Value} dB" : "-")}" });
+            rows.Add(new() { Category = L("4G LTE 锚点/小区", "4G LTE Cell"), Name = "LTE PCI / TAC / CellID", Value = $"PCI={Status.LtePci?.ToString() ?? "-"}, TAC={Status.LteTac?.ToString() ?? "-"}, CellID={Status.LteCellId?.ToString() ?? "-"}" });
         }
 
-        rows.Add(new() { Category = "短信存储", Name = "SIM 短信状态", Value = Status.SmsStoreStatus });
+        rows.Add(new() { Category = L("短信存储", "SMS Store"), Name = L("SIM 短信状态", "SIM SMS Store"), Value = Status.SmsStoreStatus });
         return rows;
     }
 
@@ -1064,47 +1070,51 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         }
     }
 
+    public void RebuildLocalizedDeviceLog() => BuildDeviceLog();
+
     private void BuildDeviceLog()
     {
+        static string L(string zh, string en) => LocalizationService.L(zh, en);
+
         DetailedDeviceLog = string.Join(Environment.NewLine,
-            $"检测时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss}",
-            $"进程架构: {RuntimeInformation.ProcessArchitecture} (OS: {RuntimeInformation.OSArchitecture})",
-            $"连接状态: {(Status.IsConnected ? "已连接" : "未连接 / 离线")}",
-            $"制造商:   {Status.Manufacturer}",
-            $"型号:     {Status.Model}",
-            $"固件:     {Status.Firmware}",
+            $"{L("检测时间", "Timestamp")}: {DateTime.Now:yyyy-MM-dd HH:mm:ss}",
+            $"{L("进程架构", "Process Arch")}: {RuntimeInformation.ProcessArchitecture} (OS: {RuntimeInformation.OSArchitecture})",
+            $"{L("连接状态", "Connection")}: {(Status.IsConnected ? L("已连接", "Connected") : L("未连接 / 离线", "Disconnected / Offline"))}",
+            $"{L("制造商:  ", "Manufacturer:")} {Status.Manufacturer}",
+            $"{L("型号:    ", "Model:       ")} {Status.Model}",
+            $"{L("固件:    ", "Firmware:    ")} {Status.Firmware}",
             $"IMEI:     {Status.DeviceId}",
             $"IMSI:     {Status.SubscriberId}",
             $"ICCID:    {Status.SimIccId}",
-            $"运营商:   {Status.ProviderName} ({Status.ProviderId})",
-            $"注册状态: {Status.RegisterState}",
-            $"数据类别: {Status.DataClass}",
-            $"信号强度: {Status.SignalStrengthPercent}% (RSRP={(Status.EffectiveRsrpDbm.HasValue ? $"{(Status.IsRsrpEstimated ? "≈" : "")}{Status.EffectiveRsrpDbm.Value} dBm" : "-")}, RawRSSI={Status.RawRssi})",
+            $"{L("运营商:  ", "Carrier:     ")} {Status.ProviderName} ({Status.ProviderId})",
+            $"{L("注册状态", "Registration")}: {Status.RegisterState}",
+            $"{L("数据类别", "Data Class")}:   {Status.DataClass}",
+            $"{L("信号强度", "Signal")}:       {Status.SignalStrengthPercent}% (RSRP={(Status.EffectiveRsrpDbm.HasValue ? $"{(Status.IsRsrpEstimated ? "≈" : "")}{Status.EffectiveRsrpDbm.Value} dBm" : "-")}, RawRSSI={Status.RawRssi})",
             $"5G NR:    {(string.IsNullOrEmpty(Status.NrBand) ? "-" : $"{Status.NrBand}, ARFCN={Status.NrArfcn}, RSRP={Status.NrRsrpDbm} dBm, RSRQ={Status.NrRsrqDb} dB, SINR={Status.NrSinrDb} dB, PCI={Status.NrPci}")}",
             $"4G LTE:   {(string.IsNullOrEmpty(Status.LteBand) ? "-" : $"{Status.LteBand}, EARFCN={Status.LteEarfcn}, RSRP={Status.LteRsrpDbm} dBm, RSRQ={Status.LteRsrqDb} dB, PCI={Status.LtePci}")}",
-            $"射频状态: {Status.RadioState}",
-            $"短信存储: {Status.SmsStoreStatus}");
+            $"{L("射频状态", "Radio State")}:  {Status.RadioState}",
+            $"{L("短信存储", "SMS Store")}:    {Status.SmsStoreStatus}");
     }
 
     private static string FormatReadyState(MBN_READY_STATE s) => s switch
     {
-        MBN_READY_STATE.MBN_READY_STATE_INITIALIZED => "已就绪",
-        MBN_READY_STATE.MBN_READY_STATE_SIM_NOT_INSERTED => "未插入 SIM 卡",
-        MBN_READY_STATE.MBN_READY_STATE_BAD_SIM => "SIM 卡异常",
-        MBN_READY_STATE.MBN_READY_STATE_DEVICE_LOCKED => "设备已锁定 (需 PIN)",
-        MBN_READY_STATE.MBN_READY_STATE_NO_ESIM_PROFILE => "无激活 eSIM 配置文件",
-        MBN_READY_STATE.MBN_READY_STATE_OFF => "已关闭",
+        MBN_READY_STATE.MBN_READY_STATE_INITIALIZED => LocalizationService.L("已就绪", "Ready"),
+        MBN_READY_STATE.MBN_READY_STATE_SIM_NOT_INSERTED => LocalizationService.L("未插入 SIM 卡", "SIM Not Inserted"),
+        MBN_READY_STATE.MBN_READY_STATE_BAD_SIM => LocalizationService.L("SIM 卡异常", "Bad SIM"),
+        MBN_READY_STATE.MBN_READY_STATE_DEVICE_LOCKED => LocalizationService.L("设备已锁定 (需 PIN)", "Device Locked (PIN Required)"),
+        MBN_READY_STATE.MBN_READY_STATE_NO_ESIM_PROFILE => LocalizationService.L("无激活 eSIM 配置文件", "No Active eSIM Profile"),
+        MBN_READY_STATE.MBN_READY_STATE_OFF => LocalizationService.L("已关闭", "Off"),
         _ => s.ToString()
     };
 
     private static string FormatRegisterState(MBN_REGISTER_STATE s) => s switch
     {
-        MBN_REGISTER_STATE.MBN_REGISTER_STATE_HOME => "已注册 (本地网络)",
-        MBN_REGISTER_STATE.MBN_REGISTER_STATE_ROAMING => "已注册 (漫游)",
-        MBN_REGISTER_STATE.MBN_REGISTER_STATE_SEARCHING => "正在搜网...",
-        MBN_REGISTER_STATE.MBN_REGISTER_STATE_DENIED => "注册被拒",
-        MBN_REGISTER_STATE.MBN_REGISTER_STATE_DEREGISTERED => "未注册",
-        _ => "未知"
+        MBN_REGISTER_STATE.MBN_REGISTER_STATE_HOME => LocalizationService.L("已注册 (本地网络)", "Registered (Home)"),
+        MBN_REGISTER_STATE.MBN_REGISTER_STATE_ROAMING => LocalizationService.L("已注册 (漫游)", "Registered (Roaming)"),
+        MBN_REGISTER_STATE.MBN_REGISTER_STATE_SEARCHING => LocalizationService.L("正在搜网...", "Searching..."),
+        MBN_REGISTER_STATE.MBN_REGISTER_STATE_DENIED => LocalizationService.L("注册被拒", "Denied"),
+        MBN_REGISTER_STATE.MBN_REGISTER_STATE_DEREGISTERED => LocalizationService.L("未注册", "Deregistered"),
+        _ => LocalizationService.L("未知", "Unknown")
     };
 
     private static string FormatDataClass(MBN_DATA_CLASS dc)
