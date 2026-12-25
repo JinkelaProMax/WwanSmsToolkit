@@ -54,8 +54,16 @@ public partial class CpeConsoleView : UserControl
     public void RefreshUnlockStateAndData()
     {
         var s = _host.Settings;
-        TxtProbe1State.Text = (s.ProbeCapabilityPassed ? "✔" : "○") + " 探针 1：检测高通 QMI-over-MBIM 服务" + (s.ProbeCapabilityPassed ? "（已通过）" : "（未通过）");
-        TxtProbe2State.Text = (s.ProbeQmiHandshakePassed ? "✔" : "○") + " 探针 2：QMI 5G 通道只读握手测试" + (s.ProbeQmiHandshakePassed ? "（已通过）" : "（未通过）");
+        TxtProbe1State.Text = (s.ProbeCapabilityPassed ? "✔" : "○") +
+            Services.LocalizationService.L(" 探针 1：检测高通 QMI-over-MBIM 服务", " Probe 1: Detect Qualcomm QMI-over-MBIM Service") +
+            (s.ProbeCapabilityPassed
+                ? Services.LocalizationService.L("（已通过）", " (Passed)")
+                : Services.LocalizationService.L("（未通过）", " (Not Passed)"));
+        TxtProbe2State.Text = (s.ProbeQmiHandshakePassed ? "✔" : "○") +
+            Services.LocalizationService.L(" 探针 2：QMI 5G 通道只读握手测试", " Probe 2: QMI 5G Read-Only Handshake Test") +
+            (s.ProbeQmiHandshakePassed
+                ? Services.LocalizationService.L("（已通过）", " (Passed)")
+                : Services.LocalizationService.L("（未通过）", " (Not Passed)"));
 
         if (s.IsCpeConsoleUnlocked)
         {
@@ -86,7 +94,7 @@ public partial class CpeConsoleView : UserControl
     private async void BtnRunProbesNow_Click(object sender, RoutedEventArgs e)
     {
         BtnRunProbesNow.IsEnabled = false;
-        TxtProbeHint.Text = "正在执行两项只读探针检测...";
+        TxtProbeHint.Text = Services.LocalizationService.L("正在执行两项只读探针检测...", "Running both read-only probes...");
         try
         {
             var (qmiFound, _) = _host.WwanService.RunCapabilityProbe();
@@ -99,7 +107,9 @@ public partial class CpeConsoleView : UserControl
 
             RefreshUnlockStateAndData();
             if (!updated.IsCpeConsoleUnlocked)
-                TxtProbeHint.Text = "未完全通过检测（当前设备可能未开放高通 QMI 通道或未连接 WWAN 网卡）。";
+                TxtProbeHint.Text = Services.LocalizationService.L(
+                    "未完全通过检测（当前设备可能未开放高通 QMI 通道或未连接 WWAN 网卡）。",
+                    "Probes did not pass (Qualcomm QMI-over-MBIM may be unavailable or no WWAN modem connected).");
         }
         finally
         {
@@ -530,7 +540,9 @@ public partial class CpeConsoleView : UserControl
                     Height = fh,
                     Stretch = Stretch.Fill
                 },
-                ToolTip = $"{sat.System} SV#{sat.SvId} | SNR: {sat.SnrText} | 仰角: {sat.ElevationText} | 方位: {sat.AzimuthText}"
+                ToolTip = Services.LocalizationService.IsEnglish
+                    ? $"{sat.DisplaySystem} SV#{sat.SvId} | C/N0: {sat.SnrText} | Elev: {sat.ElevationText} | Azim: {sat.AzimuthText}"
+                    : $"{sat.System} SV#{sat.SvId} | SNR: {sat.SnrText} | 仰角: {sat.ElevationText} | 方位: {sat.AzimuthText}"
             };
             Canvas.SetLeft(badge, sx - badge.Width / 2.0);
             Canvas.SetTop(badge, sy - badge.Height / 2.0);
@@ -572,7 +584,7 @@ public partial class CpeConsoleView : UserControl
     {
         var hw = await _qmi.QueryHardwareHealthAsync();
         TxtSarState.Text = hw.SarState;
-        TxtTxPower.Text = hw.TxPowerDbm.HasValue ? $"{hw.TxPowerDbm.Value:0.0} dBm" : "空闲 / 未发射";
+        TxtTxPower.Text = hw.TxPowerDbm.HasValue ? $"{hw.TxPowerDbm.Value:0.0} dBm" : Services.LocalizationService.L("空闲 / 未发射", "Idle / Not Transmitting");
         TxtModemTemps.Text = hw.Temperatures;
         SimSlotsGrid.ItemsSource = hw.Slots;
     }
@@ -594,11 +606,15 @@ public partial class CpeConsoleView : UserControl
 
     private async Task SwitchSlotWithConfirmAsync(int slot)
     {
-        if (MessageBox.Show($"确定要切换至卡槽 {slot} 吗？切换过程中移动网络会短暂断开并重新注册。",
-            "切换 SIM / eSIM 卡槽", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        if (MessageBox.Show(
+            Services.LocalizationService.L(
+                $"确定要切换至卡槽 {slot} 吗？切换过程中移动网络会短暂断开并重新注册。",
+                $"Switch to SIM slot {slot}? Cellular connectivity will briefly disconnect and re-register."),
+            Services.LocalizationService.L("切换 SIM / eSIM 卡槽", "Switch SIM / eSIM Slot"),
+            MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 
-        TxtSlotHint.Text = $"正在切换至卡槽 {slot}...";
+        TxtSlotHint.Text = Services.LocalizationService.L($"正在切换至卡槽 {slot}...", $"Switching to slot {slot}...");
         var (_, msg) = await _qmi.SwitchSimSlotAsync(slot);
         TxtSlotHint.Text = msg;
         await Task.Delay(2000);
@@ -607,19 +623,19 @@ public partial class CpeConsoleView : UserControl
 
     private async void BtnProbeFcc_Click(object sender, RoutedEventArgs e)
     {
-        TxtFccResult.Text = "正在通过 QMI DMS 检测 FCC 锁与匹配 WWAN 硬件特征库...";
+        TxtFccResult.Text = Services.LocalizationService.L("正在通过 QMI DMS 检测 FCC 锁与匹配 WWAN 硬件特征库...", "Checking FCC lock and matching WWAN hardware profile via QMI DMS...");
         TxtFccResult.Text = await _qmi.ProbeFccLockAndWhitelistAsync();
     }
 
     private async void BtnProbeCarrierLock_Click(object sender, RoutedEventArgs e)
     {
-        TxtCarrierLockResult.Text = "正在通过 QMI UIM 检测 SIM 运营商网络锁状态...";
+        TxtCarrierLockResult.Text = Services.LocalizationService.L("正在通过 QMI UIM 检测 SIM 运营商网络锁状态...", "Checking SIM carrier network lock via QMI UIM...");
         TxtCarrierLockResult.Text = await _qmi.ProbeCarrierSimLockAsync();
     }
 
     private async void BtnProbeVoice_Click(object sender, RoutedEventArgs e)
     {
-        TxtVoiceResult.Text = "正在检测基带 QMI VOICE (0x09) 语音服务...";
+        TxtVoiceResult.Text = Services.LocalizationService.L("正在检测基带 QMI VOICE (0x09) 语音服务...", "Probing modem QMI VOICE (0x09) service...");
         TxtVoiceResult.Text = await _qmi.ProbeVoiceCapabilityAsync();
     }
 
@@ -628,10 +644,10 @@ public partial class CpeConsoleView : UserControl
         string num = TxtDialNumber.Text.Trim();
         if (string.IsNullOrEmpty(num))
         {
-            TxtVoiceResult.Text = "请先输入要拨打的测试号码。";
+            TxtVoiceResult.Text = Services.LocalizationService.L("请先输入要拨打的测试号码。", "Please enter a test phone number first.");
             return;
         }
-        TxtVoiceResult.Text = $"正在向 {num} 发起 QMI 语音拨号...";
+        TxtVoiceResult.Text = Services.LocalizationService.L($"正在向 {num} 发起 QMI 语音拨号...", $"Dialing {num} via QMI VOICE...");
         var (_, msg) = await _qmi.DialVoiceCallAsync(num);
         TxtVoiceResult.Text = msg;
     }
@@ -670,7 +686,7 @@ public partial class CpeConsoleView : UserControl
             .Select(c => int.Parse(c.Tag.ToString()!)).ToList();
 
         BtnApplyLock.IsEnabled = false;
-        TxtLockStatus.Text = "正在向基带下发 QMI 制式/频段偏好...";
+        TxtLockStatus.Text = Services.LocalizationService.L("正在向基带下发 QMI 制式/频段偏好...", "Applying QMI RAT/Band selection preference...");
         try
         {
             var (ok, msg) = await _qmi.SetSelectionPreferenceAsync(rat, lteBands, nrBands, resetAllBands: false);
@@ -691,7 +707,7 @@ public partial class CpeConsoleView : UserControl
         foreach (var cb in LteBandsPanel.Children.OfType<CheckBox>()) cb.IsChecked = false;
 
         BtnResetBands.IsEnabled = false;
-        TxtLockStatus.Text = "正在恢复全频段默认配置...";
+        TxtLockStatus.Text = Services.LocalizationService.L("正在恢复全频段默认配置...", "Resetting all bands to hardware defaults...");
         try
         {
             var (_, msg) = await _qmi.SetSelectionPreferenceAsync(PreferredRatMode.Auto5G4G, null, null, resetAllBands: true);
@@ -721,7 +737,7 @@ public partial class CpeConsoleView : UserControl
         s.SmsForwardWebhookUrl = TxtWebhookUrl.Text.Trim();
         s.SmsForwardKeywordFilter = TxtForwardKeywords.Text.Trim();
         _host.SettingsService.Save(s);
-        TxtForwardStatus.Text = "转发配置已保存。";
+        TxtForwardStatus.Text = Services.LocalizationService.L("转发配置已保存。", "Forwarding settings saved.");
     }
 
     private async void BtnTestForward_Click(object sender, RoutedEventArgs e)
@@ -729,10 +745,10 @@ public partial class CpeConsoleView : UserControl
         string url = TxtWebhookUrl.Text.Trim();
         if (string.IsNullOrWhiteSpace(url))
         {
-            TxtForwardStatus.Text = "请先填写 Webhook 地址。";
+            TxtForwardStatus.Text = Services.LocalizationService.L("请先填写 Webhook 地址。", "Please enter a Webhook URL first.");
             return;
         }
-        TxtForwardStatus.Text = "正在发送测试转发...";
+        TxtForwardStatus.Text = Services.LocalizationService.L("正在发送测试转发...", "Sending test webhook notification...");
         var mod = ((App)Application.Current).Modules.Modules.OfType<CpeConsoleModule>().FirstOrDefault();
         if (mod != null)
         {

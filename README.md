@@ -1,4 +1,4 @@
-# WWAN SMS Toolkit `v1.0.1`
+# WWAN SMS Toolkit `v1.0.2`
 
 <p align="center">
   <b>Native ARM64 &amp; x64 Windows 11 WWAN SMS Manager &amp; Qualcomm 5G CPE Console</b><br/>
@@ -40,8 +40,8 @@
 ### 下载与使用
 
 前往 [Releases 页面](https://github.com/JinkelaProMax/WwanSmsToolkit/releases) 下载对应架构的单文件绿色版：
-* **骁龙 ARM64 笔记本**：`WwanSmsToolkit-v1.0.1-win-arm64.exe`
-* **Intel / AMD 64 位电脑**：`WwanSmsToolkit-v1.0.1-win-x64.exe`
+* **骁龙 ARM64 笔记本**：`WwanSmsToolkit-v1.0.2-win-arm64.exe`
+* **Intel / AMD 64 位电脑**：`WwanSmsToolkit-v1.0.2-win-x64.exe`
 
 > 运行需要 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)（未安装时双击程序会自动弹窗引导下载对应架构版本）。
 
@@ -84,8 +84,8 @@ dotnet publish src\WwanSmsToolkit\WwanSmsToolkit.csproj -c Release -r win-x64 --
 ### Download & Usage
 
 Download the single-file portable binary for your platform from [Releases](https://github.com/JinkelaProMax/WwanSmsToolkit/releases):
-* **Windows on ARM64**: `WwanSmsToolkit-v1.0.1-win-arm64.exe`
-* **Windows x64**: `WwanSmsToolkit-v1.0.1-win-x64.exe`
+* **Windows on ARM64**: `WwanSmsToolkit-v1.0.2-win-arm64.exe`
+* **Windows x64**: `WwanSmsToolkit-v1.0.2-win-x64.exe`
 
 > Requires [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (if missing, launching the app automatically prompts and opens the matching official download page).
 

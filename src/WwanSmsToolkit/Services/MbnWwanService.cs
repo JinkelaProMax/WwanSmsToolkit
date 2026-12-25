@@ -71,10 +71,7 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
             if (hr != 0 || interfaces == null || interfaces.Length == 0)
             {
                 _log.Warn($"未检测到可用的 WWAN 移动宽带设备 (HRESULT=0x{hr:X8})。当前以离线/浏览模式运行。");
-                Status.IsConnected = false;
-                Status.Manufacturer = "未检测到 WWAN 设备";
-                Status.Model = "离线模式";
-                Status.ReadyState = "未连接";
+                ApplyOfflineStatusDefaults();
                 BuildDeviceLog();
                 StatusUpdated?.Invoke();
                 return false;
@@ -97,9 +94,7 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         catch (COMException cex)
         {
             _log.Warn($"无法连接 MBN 服务 (可能本机无 WWAN 网卡或 WwanSvc 未启动): 0x{cex.HResult:X8} - {cex.Message}");
-            Status.IsConnected = false;
-            Status.Manufacturer = "WWAN 服务不可用";
-            Status.Model = "离线模式";
+            ApplyOfflineStatusDefaults(serviceUnavailable: true);
             BuildDeviceLog();
             StatusUpdated?.Invoke();
             return false;
@@ -1070,7 +1065,29 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         }
     }
 
-    public void RebuildLocalizedDeviceLog() => BuildDeviceLog();
+    private bool _offlineServiceUnavailable;
+
+    private void ApplyOfflineStatusDefaults(bool serviceUnavailable = false)
+    {
+        _offlineServiceUnavailable = serviceUnavailable;
+        Status.IsConnected = false;
+        Status.Manufacturer = serviceUnavailable
+            ? LocalizationService.L("WWAN 服务不可用", "WWAN Service Unavailable")
+            : LocalizationService.L("未检测到 WWAN 设备", "No WWAN Modem Detected");
+        Status.Model = LocalizationService.L("离线模式", "Offline Mode");
+        Status.ReadyState = LocalizationService.L("未连接", "Disconnected");
+        Status.ProviderName = LocalizationService.L("无服务", "No Service");
+        Status.RegisterState = LocalizationService.L("未注册", "Not Registered");
+        Status.DataClass = LocalizationService.L("无", "None");
+        Status.RadioState = LocalizationService.L("未知", "Unknown");
+    }
+
+    public void RebuildLocalizedDeviceLog()
+    {
+        if (!Status.IsConnected)
+            ApplyOfflineStatusDefaults(_offlineServiceUnavailable);
+        BuildDeviceLog();
+    }
 
     private void BuildDeviceLog()
     {

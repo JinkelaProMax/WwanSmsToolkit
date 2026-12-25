@@ -14,7 +14,9 @@ public partial class UssdWindow : Window
         InitializeComponent();
         WindowBackdropHelper.ApplyThemeAndBackdrop(this, _app.Settings.Theme, _app.Settings.Backdrop);
         KeypadPanel.Visibility = _app.Settings.ShowUssdVirtualKeyboard ? Visibility.Visible : Visibility.Collapsed;
-        SessionLogBox.Text = "提示: 输入 USSD 指令（如 *100#）并点击发送。\r\n当前版本已预留 WinRT UssdSession 接入点。\r\n";
+        SessionLogBox.Text = Services.LocalizationService.L(
+            "提示: 输入 USSD 指令（如 *100#）并点击发送。\r\n当前版本已预留 WinRT UssdSession 接入点。\r\n",
+            "Tip: Enter a USSD code (e.g. *100#) and click Send.\r\nWinRT UssdSession hook is reserved in this build.\r\n");
     }
 
     private void Keypad_Click(object sender, RoutedEventArgs e)
@@ -36,9 +38,9 @@ public partial class UssdWindow : Window
         if (string.IsNullOrEmpty(cmd)) return;
         SessionLogBox.AppendText($"[{DateTime.Now:HH:mm:ss}] >> {cmd}\r\n");
         if (!_app.WwanService.Status.IsConnected)
-            SessionLogBox.AppendText($"[{DateTime.Now:HH:mm:ss}] << 未检测到在线 WWAN 设备。\r\n");
+            SessionLogBox.AppendText($"[{DateTime.Now:HH:mm:ss}] << {Services.LocalizationService.L("未检测到在线 WWAN 设备。", "No active WWAN modem detected.")}\r\n");
         else
-            SessionLogBox.AppendText($"[{DateTime.Now:HH:mm:ss}] << 已记录指令（部分国内 5G/VoLTE 网络已停用 USSD，若无响应属运营商限制）。\r\n");
+            SessionLogBox.AppendText($"[{DateTime.Now:HH:mm:ss}] << {Services.LocalizationService.L("已记录指令（部分国内 5G/VoLTE 网络已停用 USSD，若无响应属运营商限制）。", "Command logged (many 5G/VoLTE networks disable USSD; no response may be a carrier limitation).")}\r\n");
         SessionLogBox.ScrollToEnd();
     }
 }

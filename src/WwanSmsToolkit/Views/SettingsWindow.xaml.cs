@@ -227,7 +227,7 @@ public partial class SettingsWindow : Window
         try
         {
             string path = _app.DatabaseService.CreateQuickBackup();
-            TxtDbStatusHint.Text = $"✔ 备份完成，已保存至: {path}";
+            TxtDbStatusHint.Text = LocalizationService.L($"✔ 备份完成，已保存至: {path}", $"✔ Backup saved to: {path}");
         }
         catch (Exception ex)
         {
@@ -264,7 +264,7 @@ public partial class SettingsWindow : Window
         var s = _app.Settings.Clone();
         s.CustomIconPath = string.Empty;
         _app.SettingsService.Save(s);
-        TxtCustomIcon.Text = "（使用默认液态玻璃图标）";
+        TxtCustomIcon.Text = LocalizationService.L("（使用默认液态玻璃图标）", "(Default Liquid Glass Icon)");
     }
 
     private void BtnPickBg_Click(object sender, RoutedEventArgs e)
@@ -300,7 +300,7 @@ public partial class SettingsWindow : Window
         var s = _app.Settings.Clone();
         s.CustomBackgroundPath = string.Empty;
         _app.SettingsService.Save(s);
-        TxtCustomBg.Text = "（无背景图）";
+        TxtCustomBg.Text = LocalizationService.L("（无背景图）", "(None)");
         SliderBgOpacity.IsEnabled = false;
         SliderBgBlur.IsEnabled = false;
     }

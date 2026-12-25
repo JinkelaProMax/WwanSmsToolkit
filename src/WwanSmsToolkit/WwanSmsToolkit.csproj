@@ -9,7 +9,7 @@
     <RuntimeIdentifiers>win-arm64;win-x64</RuntimeIdentifiers>
     <AssemblyName>WwanSmsToolkit</AssemblyName>
     <RootNamespace>WwanSmsToolkit</RootNamespace>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <ApplicationIcon>Assets\app_icon.ico</ApplicationIcon>
     <AssemblyTitle>WWAN SMS Toolkit (ARM64 Native)</AssemblyTitle>
     <Product>WWAN SMS Toolkit</Product>

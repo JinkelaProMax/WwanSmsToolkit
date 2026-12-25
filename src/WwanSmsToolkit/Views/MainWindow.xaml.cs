@@ -414,7 +414,7 @@ public partial class MainWindow : Window
     {
         if (SmsDataGrid.SelectedItem is not SmsMessageItem msg)
         {
-            DetailSenderText.Text = "未选择短信";
+            DetailSenderText.Text = LocalizationService.T("Detail_NoneSelected", "未选择短信");
             DetailPhoneText.Text = "";
             DetailMetaText.Text = "";
             DetailBodyBox.Text = "";
@@ -431,13 +431,15 @@ public partial class MainWindow : Window
 
         DetailSenderText.Text = string.IsNullOrWhiteSpace(msg.ContactName) ? msg.PhoneNumber : msg.ContactName;
         DetailPhoneText.Text = string.IsNullOrWhiteSpace(msg.ContactName) ? "" : msg.PhoneNumber;
-        DetailMetaText.Text = $"{msg.DisplayTime}  |  编码: {msg.Encoding}  |  分段: {msg.TotalParts}  |  状态: {msg.Status}";
+        DetailMetaText.Text = LocalizationService.IsEnglish
+            ? $"{msg.DisplayTime}  |  Encoding: {msg.Encoding}  |  Parts: {msg.TotalParts}  |  Status: {msg.Status}"
+            : $"{msg.DisplayTime}  |  编码: {msg.Encoding}  |  分段: {msg.TotalParts}  |  状态: {msg.Status}";
         DetailBodyBox.Text = msg.Body;
 
         _lastExtractedCode = NotificationService.TryExtractVerificationCode(msg.Body);
         if (!string.IsNullOrEmpty(_lastExtractedCode))
         {
-            BtnCopyCode.Content = $"复制验证码 ({_lastExtractedCode})";
+            BtnCopyCode.Content = LocalizationService.L($"复制验证码 ({_lastExtractedCode})", $"Copy OTP ({_lastExtractedCode})");
             BtnCopyCode.Visibility = Visibility.Visible;
         }
         else
@@ -491,7 +493,10 @@ public partial class MainWindow : Window
     private void BtnDeleteSms_Click(object sender, RoutedEventArgs e)
     {
         if (SmsDataGrid.SelectedItem is not SmsMessageItem msg) return;
-        if (MessageBox.Show("确定要删除选中的短信吗？", "删除确认", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        if (MessageBox.Show(
+            LocalizationService.L("确定要删除选中的短信吗？", "Delete the selected SMS message?"),
+            LocalizationService.L("删除确认", "Confirm Delete"),
+            MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 
         if (msg.SimIndex.HasValue && _app.WwanService.Status.IsConnected)
@@ -698,8 +703,11 @@ public partial class MainWindow : Window
 
         if (!_forceExit && _app.Settings.ConfirmBeforeExit)
         {
-            if (MessageBox.Show("确定要退出 WWAN SMS Toolkit 吗？退出后将无法在后台接收短信通知。",
-                "退出确认", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            if (MessageBox.Show(
+                LocalizationService.L("确定要退出 WWAN SMS Toolkit 吗？退出后将无法在后台接收短信通知。",
+                    "Exit WWAN SMS Toolkit? Background SMS notifications will stop."),
+                LocalizationService.L("退出确认", "Confirm Exit"),
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 e.Cancel = true;
                 return;

@@ -23,7 +23,9 @@ public class CpeConsoleModule : IWwanFeatureModule
 
     public string Id => ModuleId;
     public string DisplayName => Services.LocalizationService.T("Nav_CpeConsole", "5G CPE 控制台");
-    public string Description => "高通 QMI 5G 射频仪表盘、锁频段/制式、QoS/QCI 与短信自动转发";
+    public string Description => Services.LocalizationService.L(
+        "高通 QMI 5G 射频仪表盘、锁频段/制式、QoS/QCI 与短信自动转发",
+        "Qualcomm QMI 5G RF dashboard, RAT/Band lock, GNSS Skyplot, QoS/QCI & SMS Webhook forwarding");
     public string IconGlyph => "\uE958"; // Cellular / Antenna
     public int Order => 10;
     public string Version => "1.0.0";

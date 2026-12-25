@@ -299,11 +299,11 @@ public sealed class TrayIconHelper : IDisposable
     private void ShowContextMenu(IntPtr hwnd)
     {
         IntPtr menu = CreatePopupMenu();
-        AppendMenu(menu, MF_STRING, (UIntPtr)CMD_OPEN, "打开主窗口");
-        AppendMenu(menu, MF_STRING, (UIntPtr)CMD_NEW_SMS, "新建短信...");
-        AppendMenu(menu, MF_STRING, (UIntPtr)CMD_SYNC, "立即同步短信");
+        AppendMenu(menu, MF_STRING, (UIntPtr)CMD_OPEN, Services.LocalizationService.L("打开主窗口", "Open Main Window"));
+        AppendMenu(menu, MF_STRING, (UIntPtr)CMD_NEW_SMS, Services.LocalizationService.L("新建短信...", "New SMS..."));
+        AppendMenu(menu, MF_STRING, (UIntPtr)CMD_SYNC, Services.LocalizationService.L("立即同步短信", "Sync SMS Now"));
         AppendMenu(menu, MF_SEPARATOR, UIntPtr.Zero, null);
-        AppendMenu(menu, MF_STRING, (UIntPtr)CMD_EXIT, "退出程序");
+        AppendMenu(menu, MF_STRING, (UIntPtr)CMD_EXIT, Services.LocalizationService.L("退出程序", "Exit"));
 
         GetCursorPos(out var pt);
         SetForegroundWindow(hwnd);

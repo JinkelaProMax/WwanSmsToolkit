@@ -1133,7 +1133,9 @@ public class QmiClient
                     if (t == 0x10 && v.Length >= 4)
                     {
                         uint state = BinaryPrimitives.ReadUInt32LittleEndian(v.AsSpan(0, 4));
-                        health.SarState = state == 0 ? "默认满功率 (Default)" : $"SAR 限功档位 {state}";
+                        health.SarState = state == 0
+                            ? LocalizationService.L("默认满功率 (Default)", "Default Full Power")
+                            : LocalizationService.L($"SAR 限功档位 {state}", $"SAR Power Limit Level {state}");
                     }
                 }
             }
@@ -1237,8 +1239,12 @@ public class QmiClient
                             health.Slots.Add(new QmiSimSlotInfo
                             {
                                 SlotNumber = i + 1,
-                                PhysicalStatus = physState == 2 ? "已插入/在位" : (physState == 1 ? "空槽" : $"状态({physState})"),
-                                LogicalStatus = logicalSlot > 0 ? $"已激活 (逻辑槽 {logicalSlot})" : "未激活",
+                                PhysicalStatus = physState == 2
+                                    ? LocalizationService.L("已插入/在位", "Present")
+                                    : (physState == 1 ? LocalizationService.L("空槽", "Empty") : $"State({physState})"),
+                                LogicalStatus = logicalSlot > 0
+                                    ? LocalizationService.L($"已激活 (逻辑槽 {logicalSlot})", $"Active (Logical Slot {logicalSlot})")
+                                    : LocalizationService.L("未激活", "Inactive"),
                                 IsActive = logicalSlot > 0,
                                 IccId = iccid
                             });
