@@ -279,105 +279,94 @@
                     </ScrollViewer>
                 </TabItem>
 
-                <!-- 页签 3：硬件级 GPS / 北斗卫星定位（对齐图 2 Cellular-Z 数据 + 天空图雷达 + 卫星列表） -->
+                <!-- 页签 3：硬件级 GPS / 北斗卫星定位（方案 2：左列定位数据+卫星列表，右列全高放大天空图雷达） -->
                 <TabItem Header="{DynamicResource Cpe_Tab_Gnss}">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,8,0,0">
-                        <StackPanel>
-                            <!-- 顶部：左侧数据卡片 + 右侧卫星天空图雷达 -->
-                            <Grid Margin="0,0,0,10">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="1.05*"/>
-                                    <ColumnDefinition Width="10"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.15*" MinWidth="460"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*" MinWidth="320"/>
+                        </Grid.ColumnDefinitions>
 
-                                <!-- 数据卡片（对齐图 2） -->
-                                <Border Grid.Column="0" Padding="14" Style="{StaticResource CardPanelStyle}">
-                                    <StackPanel>
-                                        <Grid Margin="0,0,0,8">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="{DynamicResource Cpe_GnssCard}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                                <Button x:Name="BtnStartGnss" Content="{DynamicResource Cpe_GnssStart}" Click="BtnStartGnss_Click" Padding="10,4" Margin="0,0,6,0" FontWeight="SemiBold"/>
-                                                <Button x:Name="BtnStopGnss" Content="{DynamicResource Cpe_GnssStop}" Click="BtnStopGnss_Click" Padding="10,4" IsEnabled="False"/>
-                                            </StackPanel>
-                                        </Grid>
+                        <!-- 左列：上 定位数据 + 下 卫星列表（同宽对齐，零留白） -->
+                        <Grid Grid.Column="0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="10"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
 
-                                        <Grid Margin="0,0,0,10">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="104"/>
-                                                <ColumnDefinition Width="*"/>
-                                            </Grid.ColumnDefinitions>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="24"/>
-                                                <RowDefinition Height="24"/>
-                                                <RowDefinition Height="24"/>
-                                                <RowDefinition Height="24"/>
-                                                <RowDefinition Height="24"/>
-                                                <RowDefinition Height="24"/>
-                                                <RowDefinition Height="24"/>
-                                                <RowDefinition Height="24"/>
-                                                <RowDefinition Height="24"/>
-                                            </Grid.RowDefinitions>
-
-                                            <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Cpe_GnssCoord}" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Row="0" Grid.Column="1" Text="WGS-84" FontWeight="SemiBold" VerticalAlignment="Center"/>
-
-                                            <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Cpe_GnssState}" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtGnssStatus" Grid.Row="1" Grid.Column="1" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
-
-                                            <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Cpe_GnssLon}" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtGnssLon" Grid.Row="2" Grid.Column="1" Text="-" FontFamily="Consolas" FontWeight="SemiBold" VerticalAlignment="Center"/>
-
-                                            <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Cpe_GnssLat}" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtGnssLat" Grid.Row="3" Grid.Column="1" Text="-" FontFamily="Consolas" FontWeight="SemiBold" VerticalAlignment="Center"/>
-
-                                            <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Cpe_GnssMode}" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtGnssConstellations" Grid.Row="4" Grid.Column="1" Text="GPS / BeiDou" VerticalAlignment="Center"/>
-
-                                            <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource Cpe_GnssAcc}" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtGnssAcc" Grid.Row="5" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
-
-                                            <TextBlock Grid.Row="6" Grid.Column="0" Text="{DynamicResource Cpe_GnssAlt}" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtGnssAlt" Grid.Row="6" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
-
-                                            <TextBlock Grid.Row="7" Grid.Column="0" Text="{DynamicResource Cpe_GnssHeading}" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtGnssHeading" Grid.Row="7" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
-
-                                            <TextBlock Grid.Row="8" Grid.Column="0" Text="{DynamicResource Cpe_GnssSpeed}" Opacity="0.7" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtGnssSpeed" Grid.Row="8" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
-                                        </Grid>
-
-                                        <StackPanel Orientation="Horizontal">
-                                            <Button Content="{DynamicResource Cpe_GnssCopy}" Click="BtnCopyGnss_Click" Padding="10,4" Margin="0,0,8,0"/>
-                                            <Button Content="{DynamicResource Cpe_GnssMap}" Click="BtnOpenMap_Click" Padding="10,4"/>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-
-                                <!-- 卫星天空图 Skyplot 极坐标雷达（对齐图 2） -->
-                                <Border Grid.Column="2" Padding="14" Style="{StaticResource CardPanelStyle}">
-                                    <DockPanel>
-                                        <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0" Text="{DynamicResource Cpe_SkyplotTitle}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                            <TextBlock x:Name="TxtGnssSats" Grid.Column="1" Text="0" Opacity="0.75" FontSize="12" VerticalAlignment="Center"/>
-                                        </Grid>
-                                        <Canvas x:Name="SkyplotCanvas" Height="235" ClipToBounds="True" SizeChanged="SkyplotCanvas_SizeChanged"/>
-                                    </DockPanel>
-                                </Border>
-                            </Grid>
-
-                            <!-- 底部：卫星列表（100% 对齐图 2 列头） -->
-                            <Border Padding="12" Style="{StaticResource CardPanelStyle}">
+                            <!-- 定位数据卡片 -->
+                            <Border Grid.Row="0" Padding="14" Style="{StaticResource CardPanelStyle}">
                                 <StackPanel>
-                                    <Grid Margin="0,0,0,6">
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{DynamicResource Cpe_GnssCard}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                            <Button x:Name="BtnStartGnss" Content="{DynamicResource Cpe_GnssStart}" Click="BtnStartGnss_Click" Padding="10,4" Margin="0,0,6,0" FontWeight="SemiBold"/>
+                                            <Button x:Name="BtnStopGnss" Content="{DynamicResource Cpe_GnssStop}" Click="BtnStopGnss_Click" Padding="10,4" IsEnabled="False"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="104"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="23"/>
+                                            <RowDefinition Height="23"/>
+                                            <RowDefinition Height="23"/>
+                                            <RowDefinition Height="23"/>
+                                            <RowDefinition Height="23"/>
+                                            <RowDefinition Height="23"/>
+                                            <RowDefinition Height="23"/>
+                                            <RowDefinition Height="23"/>
+                                            <RowDefinition Height="23"/>
+                                        </Grid.RowDefinitions>
+
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Cpe_GnssCoord}" Opacity="0.7" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Row="0" Grid.Column="1" Text="WGS-84" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="{DynamicResource Cpe_GnssState}" Opacity="0.7" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtGnssStatus" Grid.Row="1" Grid.Column="1" Text="-" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="{DynamicResource Cpe_GnssLon}" Opacity="0.7" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtGnssLon" Grid.Row="2" Grid.Column="1" Text="-" FontFamily="Consolas" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+                                        <TextBlock Grid.Row="3" Grid.Column="0" Text="{DynamicResource Cpe_GnssLat}" Opacity="0.7" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtGnssLat" Grid.Row="3" Grid.Column="1" Text="-" FontFamily="Consolas" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+                                        <TextBlock Grid.Row="4" Grid.Column="0" Text="{DynamicResource Cpe_GnssMode}" Opacity="0.7" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtGnssConstellations" Grid.Row="4" Grid.Column="1" Text="GPS / BeiDou" VerticalAlignment="Center"/>
+
+                                        <TextBlock Grid.Row="5" Grid.Column="0" Text="{DynamicResource Cpe_GnssAcc}" Opacity="0.7" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtGnssAcc" Grid.Row="5" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
+
+                                        <TextBlock Grid.Row="6" Grid.Column="0" Text="{DynamicResource Cpe_GnssAlt}" Opacity="0.7" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtGnssAlt" Grid.Row="6" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
+
+                                        <TextBlock Grid.Row="7" Grid.Column="0" Text="{DynamicResource Cpe_GnssHeading}" Opacity="0.7" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtGnssHeading" Grid.Row="7" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
+
+                                        <TextBlock Grid.Row="8" Grid.Column="0" Text="{DynamicResource Cpe_GnssSpeed}" Opacity="0.7" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtGnssSpeed" Grid.Row="8" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
+                                    </Grid>
+
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="{DynamicResource Cpe_GnssCopy}" Click="BtnCopyGnss_Click" Padding="10,4" Margin="0,0,8,0"/>
+                                        <Button Content="{DynamicResource Cpe_GnssMap}" Click="BtnOpenMap_Click" Padding="10,4"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 卫星列表（自适应占满左下方，列宽按比例分配无空白） -->
+                            <Border Grid.Row="2" Padding="12" Style="{StaticResource CardPanelStyle}">
+                                <DockPanel>
+                                    <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
@@ -387,15 +376,16 @@
                                     </Grid>
                                     <DataGrid x:Name="GnssSatGrid" CellStyle="{StaticResource CenteredDataGridCellStyle}"
                                               AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
-                                              Background="Transparent" BorderThickness="0" MinHeight="120" MaxHeight="200">
+                                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                              Background="Transparent" BorderThickness="0" MinHeight="150">
                                         <DataGrid.Columns>
-                                            <DataGridTextColumn Binding="{Binding AzimuthText}" Width="66">
+                                            <DataGridTextColumn Binding="{Binding AzimuthText}" Width="0.95*">
                                                 <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Azim}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
                                             </DataGridTextColumn>
-                                            <DataGridTextColumn Binding="{Binding ElevationText}" Width="66">
+                                            <DataGridTextColumn Binding="{Binding ElevationText}" Width="0.95*">
                                                 <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Elev}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
                                             </DataGridTextColumn>
-                                            <DataGridTemplateColumn Width="48">
+                                            <DataGridTemplateColumn Width="42">
                                                 <DataGridTemplateColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Flag}"/></DataTemplate></DataGridTemplateColumn.HeaderTemplate>
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate>
@@ -405,28 +395,43 @@
                                                     </DataTemplate>
                                                 </DataGridTemplateColumn.CellTemplate>
                                             </DataGridTemplateColumn>
-                                            <DataGridTextColumn Binding="{Binding DisplaySystem}" Width="82">
+                                            <DataGridTextColumn Binding="{Binding DisplaySystem}" Width="1.25*">
                                                 <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Sys}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
                                             </DataGridTextColumn>
-                                            <DataGridTextColumn Header="SVID" Binding="{Binding SvId}" Width="64"/>
-                                            <DataGridTextColumn Binding="{Binding SnrText}" Width="76">
+                                            <DataGridTextColumn Header="SVID" Binding="{Binding SvId}" Width="0.85*"/>
+                                            <DataGridTextColumn Binding="{Binding SnrText}" Width="1.0*">
                                                 <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Snr}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
                                             </DataGridTextColumn>
-                                            <DataGridTextColumn Binding="{Binding AlmanacMark}" Width="56">
+                                            <DataGridTextColumn Binding="{Binding AlmanacMark}" Width="0.72*">
                                                 <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Alm}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
                                             </DataGridTextColumn>
-                                            <DataGridTextColumn Binding="{Binding EphemerisMark}" Width="56">
+                                            <DataGridTextColumn Binding="{Binding EphemerisMark}" Width="0.72*">
                                                 <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Eph}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
                                             </DataGridTextColumn>
-                                            <DataGridTextColumn Binding="{Binding UsedMark}" Width="*">
+                                            <DataGridTextColumn Binding="{Binding UsedMark}" Width="0.72*">
                                                 <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Cpe_Col_Used}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
                                             </DataGridTextColumn>
                                         </DataGrid.Columns>
                                     </DataGrid>
-                                </StackPanel>
+                                </DockPanel>
                             </Border>
-                        </StackPanel>
-                    </ScrollViewer>
+                        </Grid>
+
+                        <!-- 右列：全高放大卫星天空图 Skyplot 极坐标雷达 -->
+                        <Border Grid.Column="2" Padding="14" Style="{StaticResource CardPanelStyle}">
+                            <DockPanel>
+                                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{DynamicResource Cpe_SkyplotTitle}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtGnssSats" Grid.Column="1" Text="0" Opacity="0.75" FontSize="12" VerticalAlignment="Center"/>
+                                </Grid>
+                                <Canvas x:Name="SkyplotCanvas" MinHeight="380" ClipToBounds="True" SizeChanged="SkyplotCanvas_SizeChanged"/>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
                 </TabItem>
 
                 <!-- 页签 4：SIM / eSIM 与硬件监控 + 语音能力检测 -->

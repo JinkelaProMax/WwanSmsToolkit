@@ -33,7 +33,9 @@
     <sys:String x:Key="Tb_New">New</sys:String>
     <sys:String x:Key="Tb_Reply">Reply</sys:String>
     <sys:String x:Key="Tb_Forward">Forward</sys:String>
+    <sys:String x:Key="Tb_MarkRead">Mark Read</sys:String>
     <sys:String x:Key="Tb_Delete">Delete</sys:String>
+    <sys:String x:Key="Tb_DeleteSelected">Delete Selected</sys:String>
     <sys:String x:Key="Tb_Sync">Sync SMS</sys:String>
     <sys:String x:Key="Tb_Connect">Connect</sys:String>
     <sys:String x:Key="Tb_Settings">Settings</sys:String>

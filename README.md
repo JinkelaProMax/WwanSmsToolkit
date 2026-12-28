@@ -1,4 +1,4 @@
-# WWAN SMS Toolkit `v1.0.2`
+# WWAN SMS Toolkit `v1.0.3`
 
 <p align="center">
   <b>Native ARM64 &amp; x64 Windows 11 WWAN SMS Manager &amp; Qualcomm 5G CPE Console</b><br/>
@@ -7,6 +7,7 @@
 
 <p align="center">
   <a href="#中文介绍">中文介绍</a> •
+  <a href="#界面预览--screenshots">界面预览 / Screenshots</a> •
   <a href="#english-introduction">English</a> •
   <a href="https://github.com/JinkelaProMax/WwanSmsToolkit/releases">Releases / 下载</a>
 </p>
@@ -40,8 +41,8 @@
 ### 下载与使用
 
 前往 [Releases 页面](https://github.com/JinkelaProMax/WwanSmsToolkit/releases) 下载对应架构的单文件绿色版：
-* **骁龙 ARM64 笔记本**：`WwanSmsToolkit-v1.0.2-win-arm64.exe`
-* **Intel / AMD 64 位电脑**：`WwanSmsToolkit-v1.0.2-win-x64.exe`
+* **骁龙 ARM64 笔记本**：`WwanSmsToolkit-v1.0.3-win-arm64.exe`
+* **Intel / AMD 64 位电脑**：`WwanSmsToolkit-v1.0.3-win-x64.exe`
 
 > 运行需要 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)（未安装时双击程序会自动弹窗引导下载对应架构版本）。
 
@@ -54,6 +55,28 @@ dotnet publish src\WwanSmsToolkit\WwanSmsToolkit.csproj -c Release -r win-arm64 
 # 编译原生 x64
 dotnet publish src\WwanSmsToolkit\WwanSmsToolkit.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish\win-x64
 ```
+
+---
+
+<a id="界面预览--screenshots"></a>
+## 界面预览 / Screenshots
+
+| 短信收件箱 (SMS Inbox) | WWAN 设备与网络状态 (Device & Network Status) |
+| :---: | :---: |
+| ![SMS Inbox](docs/screenshots/01_inbox.png) | ![Device Status](docs/screenshots/02_status.png) |
+
+| 设备详细信息 (Device Diagnostics) | 程序运行日志 (Application Log) |
+| :---: | :---: |
+| ![Device Diagnostics](docs/screenshots/03_device.jpg) | ![Application Log](docs/screenshots/04_log.png) |
+
+| 5G / 4G 实时射频与波形图 (Live RF & Waveform) | 制式与频段锁定 (RAT & Band Lock) |
+| :---: | :---: |
+| ![5G Live RF](docs/screenshots/05_cpe_rf.png) | ![RAT & Band Lock](docs/screenshots/06_cpe_bandlock.png) |
+
+<p align="center">
+  <b>GPS / 北斗卫星天空图与明细表 (GNSS Skyplot & Satellite Table)</b><br/>
+  <img src="docs/screenshots/07_cpe_gnss.jpg" alt="GNSS Skyplot" width="760"/>
+</p>
 
 ---
 
@@ -84,8 +107,8 @@ dotnet publish src\WwanSmsToolkit\WwanSmsToolkit.csproj -c Release -r win-x64 --
 ### Download & Usage
 
 Download the single-file portable binary for your platform from [Releases](https://github.com/JinkelaProMax/WwanSmsToolkit/releases):
-* **Windows on ARM64**: `WwanSmsToolkit-v1.0.2-win-arm64.exe`
-* **Windows x64**: `WwanSmsToolkit-v1.0.2-win-x64.exe`
+* **Windows on ARM64**: `WwanSmsToolkit-v1.0.3-win-arm64.exe`
+* **Windows x64**: `WwanSmsToolkit-v1.0.3-win-x64.exe`
 
 > Requires [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (if missing, launching the app automatically prompts and opens the matching official download page).
 

@@ -166,10 +166,14 @@ public partial class CpeConsoleView : UserControl
         TxtApnQci.Text = $"{snap.Apn}  |  {(snap.Qci.HasValue ? $"QCI {snap.Qci.Value}" : "QCI -")}";
         bool hasRx = snap.MaxRxMbps.HasValue && snap.MaxRxMbps.Value > 0;
         bool hasTx = snap.MaxTxMbps.HasValue && snap.MaxTxMbps.Value > 0;
-        TxtRates.Text = (hasRx && hasTx)
-            ? $"↓ {snap.MaxRxMbps!.Value:0.#} Mbps / ↑ {snap.MaxTxMbps!.Value:0.#} Mbps"
-            : (hasRx ? $"↓ {snap.MaxRxMbps!.Value:0.#} Mbps{Services.LocalizationService.L("（系统链路协商）", " (Link Speed)")}"
-            : (hasTx ? $"↑ {snap.MaxTxMbps!.Value:0.#} Mbps" : "-"));
+        string linkPart = (hasTx && hasRx)
+            ? $"↑ {snap.MaxTxMbps!.Value:0} / ↓ {snap.MaxRxMbps!.Value:0} Mbps"
+            : (hasRx ? $"↓ {snap.MaxRxMbps!.Value:0} Mbps"
+            : (hasTx ? $"↑ {snap.MaxTxMbps!.Value:0} Mbps" : "-"));
+        string livePart = (snap.LiveRxMbps.HasValue || snap.LiveTxMbps.HasValue)
+            ? $"  ({Services.LocalizationService.L("实时", "Live")} ↓ {snap.LiveRxMbps ?? 0:0.0} / ↑ {snap.LiveTxMbps ?? 0:0.0} Mbps)"
+            : string.Empty;
+        TxtRates.Text = linkPart == "-" ? "-" : linkPart + livePart;
         TxtIpMtu.Text = $"{snap.IpAddress} / MTU {snap.Mtu?.ToString() ?? "-"}";
 
         TxtCzDataNet.Text = st.DataClass;
@@ -443,9 +447,9 @@ public partial class CpeConsoleView : UserControl
 
         SkyplotCanvas.Children.Clear();
 
-        double cx = w / 2.0 + 18;
-        double cy = h / 2.0;
-        double maxR = Math.Min(w - 70, h - 28) / 2.0;
+        double cx = w / 2.0;
+        double cy = h / 2.0 + 18;
+        double maxR = Math.Min(w - 48, h - 72) / 2.0;
         if (maxR < 30) return;
 
         var ringStroke = new SolidColorBrush(Color.FromArgb(90, 128, 128, 128));

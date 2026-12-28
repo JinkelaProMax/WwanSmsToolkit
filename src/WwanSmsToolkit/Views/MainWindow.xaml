@@ -100,10 +100,16 @@
                             <TextBlock Text="{DynamicResource Tb_Forward}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
+                    <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnMarkRead_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE73E;" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock Text="{DynamicResource Tb_MarkRead}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
                     <Button Style="{StaticResource ToolbarIconButtonStyle}" Click="BtnDeleteSms_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE74D;" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock Text="{DynamicResource Tb_Delete}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource Tb_DeleteSelected}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
@@ -330,6 +336,7 @@
                                       AutoGenerateColumns="False"
                                       IsReadOnly="True"
                                       SelectionMode="Single"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                       GridLinesVisibility="Horizontal"
                                       HeadersVisibility="Column"
                                       Background="Transparent"
@@ -347,18 +354,49 @@
                                     </Style>
                                 </DataGrid.RowStyle>
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="72"/>
-                                    <DataGridTextColumn Binding="{Binding DisplayTime}" Width="148">
+                                    <DataGridTemplateColumn Width="46" CanUserResize="False" CanUserSort="False">
+                                        <DataGridTemplateColumn.HeaderStyle>
+                                            <Style TargetType="DataGridColumnHeader">
+                                                <Setter Property="Padding" Value="0"/>
+                                                <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                                                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                                <Setter Property="Background" Value="Transparent"/>
+                                            </Style>
+                                        </DataGridTemplateColumn.HeaderStyle>
+                                        <DataGridTemplateColumn.HeaderTemplate>
+                                            <DataTemplate>
+                                                <CheckBox x:Name="ChkSelectAllSms" Margin="0" Padding="0"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                          Click="ChkSelectAllSms_Click"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.HeaderTemplate>
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                          Margin="0" Padding="0"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="84"/>
+                                    <DataGridTextColumn Binding="{Binding DisplayTime}" Width="162">
                                         <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Col_Time}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
                                     </DataGridTextColumn>
-                                    <DataGridTextColumn Binding="{Binding DisplaySender}" Width="170">
+                                    <DataGridTextColumn Binding="{Binding DisplaySender}" Width="155">
                                         <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Col_SenderRecipient}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
                                     </DataGridTextColumn>
-                                    <DataGridTextColumn Binding="{Binding Status}" Width="70">
+                                    <DataGridTextColumn Binding="{Binding Status}" Width="66">
                                         <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Col_Status}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
                                     </DataGridTextColumn>
                                     <DataGridTextColumn Binding="{Binding PreviewBody}" Width="*">
                                         <DataGridTextColumn.HeaderTemplate><DataTemplate><TextBlock Text="{DynamicResource Col_Body}"/></DataTemplate></DataGridTextColumn.HeaderTemplate>
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                                <Setter Property="Margin" Value="0,0,6,0"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
                                 </DataGrid.Columns>
                             </DataGrid>

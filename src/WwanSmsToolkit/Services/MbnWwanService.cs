@@ -51,6 +51,9 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
     public event Action<SmsMessageItem>? NewSmsReceived;
     public event Action? StatusUpdated;
     public event Action<byte[]>? QmiIndicationReceived;
+    public event Action? QmiTransportReset;
+
+    public Task<bool> ConnectAsync() => Task.Run(Connect);
 
     public MbnWwanService(LogService log, DataStoreService store)
     {
@@ -110,9 +113,19 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
 
     public void Disconnect()
     {
-        UnsubscribeEvents();
-        try { if (_dsSessionOpen && _basicConnectExtService != null) _basicConnectExtService.CloseCommandSession(out _); } catch { }
-        try { if (_qmiService != null) _qmiService.CloseCommandSession(out _); } catch { }
+        // 避免锁屏/休眠唤醒后在 UI 线程同步调用已失效 COM 代理的 CloseCommandSession / Unadvise 导致界面卡死
+        var oldSmsCp = _smsCp; int oldSmsCookie = _smsCookie;
+        var oldSigCp = _signalCp; int oldSigCookie = _signalCookie;
+        var oldRegCp = _regCp; int oldRegCookie = _regCookie;
+        var oldDsCp = _dsCp; int oldDsCookie = _dsCookie;
+        var oldExtSvc = _basicConnectExtService;
+        bool wasExtOpen = _dsSessionOpen;
+        var oldQmiSvc = _qmiService;
+
+        _smsCp = null; _smsCookie = 0;
+        _signalCp = null; _signalCookie = 0;
+        _regCp = null; _regCookie = 0;
+        _dsCp = null; _dsCookie = 0;
         _dsSessionOpen = false;
         _basicConnectExtService = null;
         _qmiService = null;
@@ -123,9 +136,42 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         _activeSms = null;
         _activeInterface = null;
         _interfaceManager = null;
+        _qmiOpenTcs?.TrySetCanceled();
+        _qmiCmdTcs?.TrySetCanceled();
+
+        QmiTransportReset?.Invoke();
+
+        _ = Task.Run(() =>
+        {
+            try { if (oldSmsCp != null && oldSmsCookie != 0) oldSmsCp.Unadvise(oldSmsCookie); } catch { }
+            try { if (oldSigCp != null && oldSigCookie != 0) oldSigCp.Unadvise(oldSigCookie); } catch { }
+            try { if (oldRegCp != null && oldRegCookie != 0) oldRegCp.Unadvise(oldRegCookie); } catch { }
+            try { if (oldDsCp != null && oldDsCookie != 0) oldDsCp.Unadvise(oldDsCookie); } catch { }
+            try { if (wasExtOpen && oldExtSvc != null) oldExtSvc.CloseCommandSession(out _); } catch { }
+            try { if (oldQmiSvc != null) oldQmiSvc.CloseCommandSession(out _); } catch { }
+        });
+
         Status.IsConnected = false;
-        Status.ReadyState = "已停止";
+        Status.ReadyState = LocalizationService.L("已停止", "Stopped");
         StatusUpdated?.Invoke();
+    }
+
+    private void ResetStaleQmiTransport()
+    {
+        var oldDsCp = _dsCp; int oldDsCookie = _dsCookie;
+        var oldQmiSvc = _qmiService;
+        _dsCp = null; _dsCookie = 0;
+        _qmiService = null;
+        _dsManager = null;
+        _qmiOpenTcs?.TrySetCanceled();
+        _qmiCmdTcs?.TrySetCanceled();
+        QmiTransportReset?.Invoke();
+
+        _ = Task.Run(() =>
+        {
+            try { if (oldDsCp != null && oldDsCookie != 0) oldDsCp.Unadvise(oldDsCookie); } catch { }
+            try { if (oldQmiSvc != null) oldQmiSvc.CloseCommandSession(out _); } catch { }
+        });
     }
 
     private void SubscribeEvents()
@@ -183,19 +229,19 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
             int hr = _dsManager.GetDeviceServicesContext(Status.InterfaceId, out var ctx);
             if (hr != 0 || ctx == null)
             {
-                _log.Info($"[5G RF] 扩展基站服务不可用 (GetDeviceServicesContext=0x{hr:X8})，已启用 4G/5G RSRP 估算模型。");
+                _log.Debug($"[5G RF] 扩展基站服务不可用 (GetDeviceServicesContext=0x{hr:X8})，已启用 4G/5G RSRP 估算模型。");
                 return;
             }
 
             hr = ctx.GetDeviceService(MbimCellParser.BasicConnectExtServiceUuid, out _basicConnectExtService);
             if (hr != 0 || _basicConnectExtService == null)
             {
-                _log.Info($"[5G RF] 驱动未向用户态开放 MBIM BasicConnectExt 服务 (0x{hr:X8})，已启用 4G/5G RSRP 估算模型。");
+                _log.Debug($"[5G RF] 驱动未向用户态开放 MBIM BasicConnectExt 服务 (0x{hr:X8})，已启用 4G/5G RSRP 估算模型。");
                 return;
             }
 
             hr = _basicConnectExtService.OpenCommandSession(out uint reqId);
-            _log.Info($"[5G RF] 请求打开 MBIMEx 扩展射频会话 (hr=0x{hr:X8}, req={reqId})");
+            _log.Debug($"[5G RF] 请求打开 MBIMEx 扩展射频会话 (hr=0x{hr:X8}, req={reqId})");
         }
         catch (Exception ex)
         {
@@ -352,25 +398,34 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
                     return null;
             }
 
-            _qmiService.get_IsCommandSessionOpen(out int isOpen);
+            int openCheckHr = _qmiService.get_IsCommandSessionOpen(out int isOpen);
+            if (openCheckHr != 0)
+            {
+                _log.Debug($"[QMI-TX] 检测到失效 QMI COM 会话 (hr=0x{openCheckHr:X8})，自动重建通道...");
+                ResetStaleQmiTransport();
+                return null;
+            }
             if (isOpen == 0)
             {
                 _qmiOpenTcs = new TaskCompletionSource<(int, byte[]?)>(TaskCreationOptions.RunContinuationsAsynchronously);
                 int openHr = _qmiService.OpenCommandSession(out _);
                 if (openHr != 0)
                 {
-                    _log.Debug($"[QMI-TX] OpenCommandSession 同步失败: hr=0x{openHr:X8}");
+                    _log.Debug($"[QMI-TX] OpenCommandSession 同步失败: hr=0x{openHr:X8}，重建通道");
+                    ResetStaleQmiTransport();
                     return null;
                 }
                 if (await Task.WhenAny(_qmiOpenTcs.Task, Task.Delay(timeoutMs)) != _qmiOpenTcs.Task)
                 {
-                    _log.Debug($"[QMI-TX] OpenCommandSession 超时 ({timeoutMs}ms)");
+                    _log.Debug($"[QMI-TX] OpenCommandSession 超时 ({timeoutMs}ms)，重建通道");
+                    ResetStaleQmiTransport();
                     return null;
                 }
                 var (st, _) = await _qmiOpenTcs.Task;
                 if (st != 0)
                 {
-                    _log.Debug($"[QMI-TX] OpenCommandSession 回调失败: status=0x{st:X8}");
+                    _log.Debug($"[QMI-TX] OpenCommandSession 回调失败: status=0x{st:X8}，重建通道");
+                    ResetStaleQmiTransport();
                     return null;
                 }
             }
@@ -379,24 +434,29 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
             int setHr = _qmiService.SetCommand(1, qmiPacket, out _);
             if (setHr != 0)
             {
-                _log.Debug($"[QMI-TX] SetCommand 同步失败: hr=0x{setHr:X8}, TX={Convert.ToHexString(qmiPacket, 0, Math.Min(32, qmiPacket.Length))}");
+                _log.Debug($"[QMI-TX] SetCommand 同步失败: hr=0x{setHr:X8}，自动重建 QMI 会话");
+                ResetStaleQmiTransport();
                 return null;
             }
             if (await Task.WhenAny(_qmiCmdTcs.Task, Task.Delay(timeoutMs)) != _qmiCmdTcs.Task)
             {
-                _log.Debug($"[QMI-TX] 等待基带响应超时 ({timeoutMs}ms), TX={Convert.ToHexString(qmiPacket, 0, Math.Min(48, qmiPacket.Length))}");
+                _log.Debug($"[QMI-TX] 等待基带响应超时 ({timeoutMs}ms)，自动重建 QMI 会话");
+                ResetStaleQmiTransport();
                 return null;
             }
             var (cmdSt, data) = await _qmiCmdTcs.Task;
             if (cmdSt != 0)
             {
-                _log.Debug($"[QMI-RX] 基带返回错误 status=0x{cmdSt:X8}, TX={Convert.ToHexString(qmiPacket, 0, Math.Min(32, qmiPacket.Length))}");
+                _log.Debug($"[QMI-RX] 基带返回错误 status=0x{cmdSt:X8}，自动重建 QMI 会话");
+                ResetStaleQmiTransport();
                 return null;
             }
             return data;
         }
-        catch
+        catch (Exception ex)
         {
+            _log.Debug($"[QMI-TX] COM 通道异常 ({ex.Message})，自动重建 QMI 会话");
+            ResetStaleQmiTransport();
             return null;
         }
         finally
@@ -905,12 +965,12 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         if (status == 0)
         {
             _dsSessionOpen = true;
-            _log.Info("[5G RF] MBIMEx 扩展信号会话已就绪，开始读取真实 5G NR / LTE 射频参数...");
+            _log.Debug("[5G RF] MBIMEx 扩展信号会话已就绪，开始读取真实 5G NR / LTE 射频参数...");
             RequestLive5GCellInfo();
         }
         else
         {
-            _log.Info($"[5G RF] 打开 MBIMEx 扩展射频会话受限 (status=0x{status:X8})，已自动使用 4G/5G RSRP 估算模型。");
+            _log.Debug($"[5G RF] 打开 MBIMEx 扩展射频会话受限 (status=0x{status:X8})，已自动使用 4G/5G RSRP 估算模型。");
         }
         return 0;
     }

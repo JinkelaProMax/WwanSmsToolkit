@@ -33,7 +33,9 @@
     <sys:String x:Key="Tb_New">新建</sys:String>
     <sys:String x:Key="Tb_Reply">回复</sys:String>
     <sys:String x:Key="Tb_Forward">转发</sys:String>
+    <sys:String x:Key="Tb_MarkRead">标记已读</sys:String>
     <sys:String x:Key="Tb_Delete">删除</sys:String>
+    <sys:String x:Key="Tb_DeleteSelected">删除选定</sys:String>
     <sys:String x:Key="Tb_Sync">同步短信</sys:String>
     <sys:String x:Key="Tb_Connect">连接设备</sys:String>
     <sys:String x:Key="Tb_Settings">设置</sys:String>

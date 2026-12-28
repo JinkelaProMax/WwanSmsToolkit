@@ -480,29 +480,78 @@ public partial class MainWindow : Window
             OpenComposeWindow("", msg.Body);
     }
 
+    private List<SmsMessageItem> GetSelectedOrActiveSmsItems()
+    {
+        var visible = SmsDataGrid.ItemsSource as IEnumerable<SmsMessageItem>;
+        var checkedItems = visible?.Where(m => m.IsSelected).ToList() ?? new List<SmsMessageItem>();
+        if (checkedItems.Count > 0) return checkedItems;
+        if (SmsDataGrid.SelectedItem is SmsMessageItem single) return new List<SmsMessageItem> { single };
+        return new List<SmsMessageItem>();
+    }
+
+    private void ChkSelectAllSms_Click(object sender, RoutedEventArgs e)
+    {
+        if (SmsDataGrid.ItemsSource is not IEnumerable<SmsMessageItem> items) return;
+        var list = items.ToList();
+        if (list.Count == 0) return;
+
+        bool targetState = sender is CheckBox cb ? cb.IsChecked == true : list.Any(m => !m.IsSelected);
+        foreach (var item in list)
+            item.IsSelected = targetState;
+    }
+
+    private void BtnMarkRead_Click(object sender, RoutedEventArgs e)
+    {
+        var targets = GetSelectedOrActiveSmsItems();
+        if (targets.Count == 0) return;
+
+        foreach (var msg in targets)
+        {
+            msg.IsUnread = false;
+            msg.Status = "已读";
+            msg.IsSelected = false;
+        }
+        _app.DataStore.SaveMessages();
+        RefreshMessagesAndCounts();
+    }
+
     private void BtnMarkUnread_Click(object sender, RoutedEventArgs e)
     {
-        if (SmsDataGrid.SelectedItem is SmsMessageItem msg)
+        var targets = GetSelectedOrActiveSmsItems();
+        if (targets.Count == 0) return;
+
+        foreach (var msg in targets)
         {
             msg.IsUnread = true;
             msg.Status = "未读";
-            _app.DataStore.SaveMessages();
+            msg.IsSelected = false;
         }
+        _app.DataStore.SaveMessages();
+        RefreshMessagesAndCounts();
     }
 
     private void BtnDeleteSms_Click(object sender, RoutedEventArgs e)
     {
-        if (SmsDataGrid.SelectedItem is not SmsMessageItem msg) return;
-        if (MessageBox.Show(
-            LocalizationService.L("确定要删除选中的短信吗？", "Delete the selected SMS message?"),
+        var targets = GetSelectedOrActiveSmsItems();
+        if (targets.Count == 0) return;
+
+        string prompt = targets.Count == 1
+            ? LocalizationService.L("确定要删除选中的短信吗？", "Delete the selected SMS message?")
+            : LocalizationService.L($"确定要删除选定的 {targets.Count} 条短信吗？", $"Delete the {targets.Count} selected SMS messages?");
+
+        if (MessageBox.Show(prompt,
             LocalizationService.L("删除确认", "Confirm Delete"),
             MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 
-        if (msg.SimIndex.HasValue && _app.WwanService.Status.IsConnected)
-            _app.WwanService.DeleteSmsFromSim(msg.SimIndex.Value);
-
-        _app.DataStore.DeleteSms(msg);
+        foreach (var msg in targets)
+        {
+            if (msg.SimIndex.HasValue && _app.WwanService.Status.IsConnected)
+                _app.WwanService.DeleteSmsFromSim(msg.SimIndex.Value);
+            msg.IsSelected = false;
+            _app.DataStore.DeleteSms(msg);
+        }
+        RefreshMessagesAndCounts();
     }
 
     private void BtnCopyCode_Click(object sender, RoutedEventArgs e)
@@ -515,8 +564,23 @@ public partial class MainWindow : Window
     }
 
     private void BtnSyncSms_Click(object sender, RoutedEventArgs e) => _app.WwanService.SynchronizeSms();
-    private void BtnConnect_Click(object sender, RoutedEventArgs e) { _app.WwanService.Connect(); RefreshDeviceUi(); }
-    private void BtnDisconnect_Click(object sender, RoutedEventArgs e) { _app.WwanService.Disconnect(); RefreshDeviceUi(); }
+    private async void BtnConnect_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var cpe in _app.Modules.Modules.OfType<CpeConsoleModule>())
+            cpe.OnSystemResumed();
+        bool ok = await _app.WwanService.ConnectAsync();
+        RefreshDeviceUi();
+        if (ok && _app.Settings.IsCpeConsoleUnlocked && _app.Settings.IsModuleEnabled(CpeConsoleModule.ModuleId))
+        {
+            var cpe = _app.Modules.Modules.OfType<CpeConsoleModule>().FirstOrDefault();
+            if (cpe != null) _ = cpe.RefreshBottomBarFromQmiAsync();
+        }
+    }
+    private async void BtnDisconnect_Click(object sender, RoutedEventArgs e)
+    {
+        await Task.Run(() => _app.WwanService.Disconnect());
+        RefreshDeviceUi();
+    }
     private void BtnRefreshStatus_Click(object sender, RoutedEventArgs e)
     {
         _app.WwanService.RefreshDeviceStatus();

@@ -37,6 +37,8 @@ public class QmiRfSnapshot
     public uint? Mtu { get; set; }
     public double? MaxTxMbps { get; set; }
     public double? MaxRxMbps { get; set; }
+    public double? LiveTxMbps { get; set; }
+    public double? LiveRxMbps { get; set; }
     public int? Qci { get; set; }
     public string RawDiagnostic { get; set; } = string.Empty;
 }
@@ -147,6 +149,7 @@ public class QmiClient
         if (!string.IsNullOrWhiteSpace(dataDirectory))
             _clientCachePath = Path.Combine(dataDirectory, "qmi_clients.txt");
         _wwan.QmiIndicationReceived += OnQmiIndication;
+        _wwan.QmiTransportReset += ResetSessionCache;
     }
 
     /// <summary>休眠唤醒或重连后清空已失效的 QMI ClientID 缓存</summary>
@@ -703,29 +706,14 @@ public class QmiClient
             }
         }
 
-        // 若 QMI WDS 未绑定多路复用数据口导致返回 0，自动回退读取 Windows WWAN 网卡真实链路协商速率
-        if ((!snap.MaxRxMbps.HasValue || snap.MaxRxMbps.Value <= 0) && (!snap.MaxTxMbps.HasValue || snap.MaxTxMbps.Value <= 0))
-        {
-            try
-            {
-                foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
-                {
-                    if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
-                    bool isWwan = ni.NetworkInterfaceType is System.Net.NetworkInformation.NetworkInterfaceType.Wwanpp
-                                                          or System.Net.NetworkInformation.NetworkInterfaceType.Wwanpp2
-                               || ni.Description.Contains("Snapdragon", StringComparison.OrdinalIgnoreCase)
-                               || ni.Description.Contains("DW59", StringComparison.OrdinalIgnoreCase)
-                               || ni.Description.Contains("Mobile Broadband", StringComparison.OrdinalIgnoreCase)
-                               || ni.Description.Contains("WWAN", StringComparison.OrdinalIgnoreCase);
-                    if (isWwan && ni.Speed > 0)
-                    {
-                        snap.MaxRxMbps = Math.Round(ni.Speed / 1_000_000.0, 1);
-                        break;
-                    }
-                }
-            }
-            catch { }
-        }
+        // 读取 Windows WWAN 网卡精确上/下行协商链路速率 (GetIfEntry2) 及实时流量吞吐速率
+        var rate = Helpers.WwanLinkSpeedHelper.QueryCurrent();
+        snap.LiveRxMbps = rate.LiveRxMbps;
+        snap.LiveTxMbps = rate.LiveTxMbps;
+        if ((!snap.MaxRxMbps.HasValue || snap.MaxRxMbps.Value <= 0) && rate.LinkRxMbps.HasValue)
+            snap.MaxRxMbps = rate.LinkRxMbps;
+        if ((!snap.MaxTxMbps.HasValue || snap.MaxTxMbps.Value <= 0) && rate.LinkTxMbps.HasValue)
+            snap.MaxTxMbps = rate.LinkTxMbps;
     }
 
     private static void ParseWdsRuntimeSettings(byte[] resp, QmiRfSnapshot snap)

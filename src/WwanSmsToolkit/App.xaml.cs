@@ -39,6 +39,7 @@ public partial class App : Application, IWwanHostContext
         };
 
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
 
         _singleInstanceMutex = new Mutex(true, "WwanSmsToolkit_SingleInstance_Mutex", out bool createdNew);
         if (!createdNew)
@@ -93,6 +94,7 @@ public partial class App : Application, IWwanHostContext
     protected override void OnExit(ExitEventArgs e)
     {
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
         Modules?.ShutdownAll();
         WwanService?.Dispose();
         TrayIcon?.Dispose();
@@ -101,29 +103,43 @@ public partial class App : Application, IWwanHostContext
         base.OnExit(e);
     }
 
-    private async void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
-    {
-        if (e.Mode != PowerModes.Resume) return;
-        LogService?.Info("[电源事件] 检测到系统从休眠/睡眠唤醒，3 秒后自动重连 WWAN 与 QMI 会话...");
-        await Task.Delay(3000);
-        Dispatcher.Invoke(() =>
-        {
-            try
-            {
-                foreach (var cpe in Modules.Modules.OfType<CpeConsoleModule>())
-                    cpe.OnSystemResumed();
+    private DateTime _lastWakeReconnect = DateTime.MinValue;
 
-                if (WwanService.Connect())
-                {
-                    WwanService.SynchronizeSms(MBN_SMS_FLAG.MBN_SMS_FLAG_NEW);
-                    LogService?.Info("[电源事件] 休眠唤醒后 WWAN 与短信监听已自动恢复。");
-                }
-            }
-            catch (Exception ex)
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume)
+            _ = ReconnectAfterWakeAsync("休眠/睡眠唤醒");
+    }
+
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason == SessionSwitchReason.SessionUnlock)
+            _ = ReconnectAfterWakeAsync("锁屏解锁");
+    }
+
+    private async Task ReconnectAfterWakeAsync(string reason)
+    {
+        if ((DateTime.UtcNow - _lastWakeReconnect).TotalSeconds < 6) return;
+        _lastWakeReconnect = DateTime.UtcNow;
+
+        LogService?.Info($"[电源事件] 检测到{reason}，2.5 秒后在后台自动重连 WWAN 与 QMI 会话...");
+        await Task.Delay(2500);
+        try
+        {
+            foreach (var cpe in Modules.Modules.OfType<CpeConsoleModule>())
+                cpe.OnSystemResumed();
+
+            bool ok = await WwanService.ConnectAsync();
+            if (ok)
             {
-                LogService?.Warn($"[电源事件] 唤醒重连异常: {ex.Message}");
+                WwanService.SynchronizeSms(MBN_SMS_FLAG.MBN_SMS_FLAG_NEW);
+                LogService?.Info($"[电源事件] {reason}后 WWAN 与 QMI 会话已自动恢复。");
             }
-        });
+        }
+        catch (Exception ex)
+        {
+            LogService?.Warn($"[电源事件] 唤醒重连异常: {ex.Message}");
+        }
     }
 
     private void VerifyRuntimeOnce()

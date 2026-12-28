@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
 
 namespace WwanSmsToolkit.Models;
 
@@ -16,7 +17,22 @@ public enum SmsFolder
 public class SmsMessageItem : INotifyPropertyChanged
 {
     private bool _isUnread;
+    private bool _isSelected;
     private string _status = string.Empty;
+
+    [JsonIgnore]
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected != value)
+            {
+                _isSelected = value;
+                OnPropertyChanged();
+            }
+        }
+    }
 
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
     public uint? SimIndex { get; set; }
