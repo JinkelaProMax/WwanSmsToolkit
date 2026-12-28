@@ -1438,11 +1438,11 @@ public class QmiClient
                     {
                         int numCards = v[8];
                         int pos = 9;
-                        for (int c = 0; c < numCards && pos + 5 <= v.Length; c++)
+                        for (int c = 0; c < numCards && pos + 6 <= v.Length; c++)
                         {
                             byte cardState = v[pos];
-                            byte numApps = v[pos + 4];
-                            pos += 5;
+                            byte numApps = v[pos + 5]; // card_state(1)+upin_state(1)+upin_ret(1)+upuk_ret(1)+err_code(1)+num_app(1)
+                            pos += 6;
 
                             for (int a = 0; a < numApps && pos + 13 <= v.Length; a++)
                             {
@@ -1458,7 +1458,8 @@ public class QmiClient
                                 {
                                     parsedApps++;
                                     string appName = appType switch { 1 => "SIM", 2 => "USIM(4G/5G)", 3 => "RUIM", 4 => "CSIM", _ => $"App({appType})" };
-                                    if (persoState is 2 or 4) // Code Required or Permanently Blocked
+                                    // QMI_UIM perso_state: 0=Unknown, 1=InProgress, 2=Ready(无锁), 3=CodeRequired, 4=PUKRequired, 5=PermanentlyBlocked
+                                    if (persoState is 3 or 4 or 5)
                                     {
                                         anyLocked = true;
                                         string feat = persoFeature switch
@@ -1474,7 +1475,7 @@ public class QmiClient
                                     }
                                     else
                                     {
-                                        string stateStr = persoState == 3 ? "已就绪 / 无运营商锁" : (appState == 7 ? "已就绪 / 无锁" : $"状态({persoState})");
+                                        string stateStr = persoState == 2 ? "已就绪 / 无运营商锁" : (appState == 7 ? "已就绪 / 无锁" : $"状态({persoState})");
                                         lockDetails.Add($"卡槽{c + 1} [{appName}]: ✔ {stateStr}");
                                     }
                                 }

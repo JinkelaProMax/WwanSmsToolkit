@@ -45,6 +45,10 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
     private readonly Dictionary<string, Dictionary<int, DecodedSmsPdu>> _multipartCache = new();
     private readonly Dictionary<uint, Action<bool, int>> _pendingSendCallbacks = new();
 
+    private string _initialIccid = string.Empty;
+    private string _initialProviderName = string.Empty;
+    private volatile bool _simSwapNotified;
+
     public WwanDeviceStatus Status { get; } = new();
     public string DetailedDeviceLog { get; private set; } = string.Empty;
 
@@ -52,6 +56,7 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
     public event Action? StatusUpdated;
     public event Action<byte[]>? QmiIndicationReceived;
     public event Action? QmiTransportReset;
+    public event Action<string, string>? SimCardChanged;
 
     public Task<bool> ConnectAsync() => Task.Run(Connect);
 
@@ -593,9 +598,31 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         return sb.ToString();
     }
 
-    public void RefreshDeviceStatus()
+    public void RefreshDeviceStatus(bool forceRequeryInterface = false)
     {
+        if (forceRequeryInterface)
+        {
+            try
+            {
+                var mgr = new MbnInterfaceManagerClass();
+                var imgr = (IMbnInterfaceManager)mgr;
+                if (imgr.GetInterfaces(out object[] ifaces) == 0 && ifaces != null && ifaces.Length > 0)
+                {
+                    _activeInterface = (IMbnInterface)ifaces[0];
+                    _activeSms = _activeInterface as IMbnSms;
+                    _activeSignal = _activeInterface as IMbnSignal;
+                    _activeRegistration = _activeInterface as IMbnRegistration;
+                    _activeRadio = _activeInterface as IMbnRadio;
+                }
+            }
+            catch (Exception ex)
+            {
+                _log.Debug($"重新获取 MBN 接口时跳过: {ex.Message}");
+            }
+        }
+
         if (_activeInterface == null) return;
+        string prevIccid = Status.SimIccId;
 
         try
         {
@@ -619,6 +646,8 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
                 if (sub.get_SimIccID(out string iccid) == 0) Status.SimIccId = iccid ?? "-";
                 if (sub.get_TelephoneNumbers(out string[] nums) == 0 && nums?.Length > 0)
                     Status.PhoneNumber = string.Join(", ", nums);
+                else
+                    Status.PhoneNumber = "-";
             }
 
             if (_activeRegistration != null)
@@ -631,6 +660,36 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
                     Status.ProviderId = pid ?? "-";
                 if (_activeRegistration.GetCurrentDataClass(out uint dc) == 0)
                     Status.DataClass = FormatDataClass((MBN_DATA_CLASS)dc);
+            }
+
+            // 记录初始 SIM 卡 ICCID 与运营商名称，用于后续检测换卡
+            if (string.IsNullOrEmpty(_initialIccid) && !string.IsNullOrEmpty(Status.SimIccId) && Status.SimIccId != "-")
+            {
+                _initialIccid = Status.SimIccId;
+                _initialProviderName = !string.IsNullOrWhiteSpace(Status.ProviderName) && Status.ProviderName != "-"
+                    ? Status.ProviderName
+                    : LocalizationService.L("原运营商", "Previous Carrier");
+            }
+            else if (string.IsNullOrEmpty(_initialProviderName) || _initialProviderName == "-" ||
+                     _initialProviderName == "原运营商" || _initialProviderName == "Previous Carrier")
+            {
+                if (!string.IsNullOrWhiteSpace(Status.ProviderName) && Status.ProviderName != "-")
+                    _initialProviderName = Status.ProviderName;
+            }
+
+            // 检测到 SIM 换卡（ICCID 变化），通知 UI 提示用户重启软件
+            if (!_simSwapNotified &&
+                !string.IsNullOrEmpty(_initialIccid) &&
+                !string.IsNullOrEmpty(Status.SimIccId) && Status.SimIccId != "-" &&
+                !string.Equals(_initialIccid, Status.SimIccId, StringComparison.OrdinalIgnoreCase))
+            {
+                string oldCarrier = string.IsNullOrWhiteSpace(_initialProviderName) ? "-" : _initialProviderName;
+                string newCarrier = !string.IsNullOrWhiteSpace(Status.ProviderName) && Status.ProviderName != "-"
+                    ? Status.ProviderName
+                    : LocalizationService.L("新运营商", "New Carrier");
+                _simSwapNotified = true;
+                _log.Info($"检测到 SIM 卡已由 {oldCarrier} 更换为 {newCarrier}，提示用户重启软件。");
+                SimCardChanged?.Invoke(oldCarrier, newCarrier);
             }
 
             if (_activeSignal != null && _activeSignal.GetSignalStrength(out uint rssi) == 0)
@@ -936,9 +995,67 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
 
     public int OnRegisterModeAvailable(IMbnRegistration newInterface) => 0;
 
+    /// <summary>
+    /// 轻量级只读检测 SIM 卡是否发生热插拔更换（不修改当前运行中的 COM 句柄），
+    /// 若检测到 ICCID 变化则触发 SimCardChanged 事件提示重启软件。
+    /// </summary>
+    public void CheckForSimSwap()
+    {
+        if (_simSwapNotified || string.IsNullOrEmpty(_initialIccid)) return;
+        try
+        {
+            var mgr = new MbnInterfaceManagerClass();
+            var imgr = (IMbnInterfaceManager)mgr;
+            if (imgr.GetInterfaces(out object[] ifaces) != 0 || ifaces == null || ifaces.Length == 0)
+                return;
+
+            var iface = (IMbnInterface)ifaces[0];
+            if (iface.GetSubscriberInformation(out var sub) != 0 || sub == null)
+                return;
+
+            if (sub.get_SimIccID(out string newIccid) != 0 || string.IsNullOrWhiteSpace(newIccid) || newIccid == "-")
+                return;
+
+            if (string.Equals(newIccid, _initialIccid, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            string newCarrier = string.Empty;
+            if (iface is IMbnRegistration reg)
+            {
+                // 换卡刚注网时运营商名可能延迟 1~2 秒就绪，稍作等待以便展示准确名称
+                for (int i = 0; i < 4; i++)
+                {
+                    if (reg.GetProviderName(out string pname) == 0 && !string.IsNullOrWhiteSpace(pname))
+                    {
+                        newCarrier = pname;
+                        break;
+                    }
+                    Thread.Sleep(500);
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(newCarrier))
+                newCarrier = LocalizationService.L("新运营商", "New Carrier");
+
+            string oldCarrier = string.IsNullOrWhiteSpace(_initialProviderName)
+                ? LocalizationService.L("原运营商", "Previous Carrier")
+                : _initialProviderName;
+
+            if (_simSwapNotified) return;
+            _simSwapNotified = true;
+            _log.Info($"检测到 SIM 卡已由 {oldCarrier} 更换为 {newCarrier}，提示用户重启软件。");
+            SimCardChanged?.Invoke(oldCarrier, newCarrier);
+        }
+        catch (Exception ex)
+        {
+            _log.Debug($"SIM 换卡检测跳过: {ex.Message}");
+        }
+    }
+
     public int OnRegisterStateChange(IMbnRegistration newInterface)
     {
         RefreshDeviceStatus();
+        _ = Task.Run(CheckForSimSwap);
         return 0;
     }
 

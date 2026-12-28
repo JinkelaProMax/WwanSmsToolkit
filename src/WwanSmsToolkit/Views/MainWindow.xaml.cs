@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     private SmsFolder _currentFolder = SmsFolder.Inbox;
     private string? _lastExtractedCode;
     private bool _forceExit;
+    private bool _simSwapDialogShown;
     private AppThemePreference? _appliedTheme;
     private WindowBackdropPreference? _appliedBackdrop;
     private string _appliedModulesSignature = string.Empty;
@@ -43,6 +44,8 @@ public partial class MainWindow : Window
         _app.DataStore.DataChanged += () => Dispatcher.Invoke(RefreshMessagesAndCounts);
         _app.WwanService.StatusUpdated += () => Dispatcher.Invoke(RefreshDeviceUi);
         _app.WwanService.NewSmsReceived += OnNewSmsReceived;
+        _app.WwanService.SimCardChanged += (oldCarrier, newCarrier) =>
+            Dispatcher.BeginInvoke(() => ShowSimSwapRestartDialog(oldCarrier, newCarrier));
         _app.SettingsService.SettingsChanged += _ => Dispatcher.Invoke(ApplyVisualSettings);
         LocalizationService.LanguageChanged += () => Dispatcher.Invoke(() =>
         {
@@ -66,6 +69,7 @@ public partial class MainWindow : Window
             if (IsVisible && WindowState != WindowState.Minimized && _app.WwanService.Status.IsConnected)
             {
                 _app.WwanService.RefreshDeviceStatus();
+                _ = Task.Run(() => _app.WwanService.CheckForSimSwap());
                 var cpe = _app.Modules.Modules.OfType<CpeConsoleModule>().FirstOrDefault();
                 if (cpe != null && _app.Settings.IsCpeConsoleUnlocked && _app.Settings.IsModuleEnabled(cpe.Id))
                     await cpe.RefreshBottomBarFromQmiAsync();
@@ -581,9 +585,9 @@ public partial class MainWindow : Window
         await Task.Run(() => _app.WwanService.Disconnect());
         RefreshDeviceUi();
     }
-    private void BtnRefreshStatus_Click(object sender, RoutedEventArgs e)
+    private async void BtnRefreshStatus_Click(object sender, RoutedEventArgs e)
     {
-        _app.WwanService.RefreshDeviceStatus();
+        await Task.Run(() => _app.WwanService.RefreshDeviceStatus(forceRequeryInterface: true));
         _app.WwanService.RequestLive5GCellInfo();
         RefreshDeviceUi();
     }
@@ -788,5 +792,83 @@ public partial class MainWindow : Window
         _forceExit = true;
         Close();
         Application.Current.Shutdown();
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetSystemMenu(IntPtr hWnd, bool bRevert);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnableMenuItem(IntPtr hMenu, uint uIDEnableItem, uint uEnable);
+
+    private const uint SC_CLOSE = 0xF060;
+    private const uint MF_BYCOMMAND = 0x00000000;
+    private const uint MF_GRAYED = 0x00000001;
+
+    private void ShowSimSwapRestartDialog(string oldCarrier, string newCarrier)
+    {
+        if (_simSwapDialogShown) return;
+        _simSwapDialogShown = true;
+
+        bool allowClose = false;
+        string title = LocalizationService.L("检测到 SIM 卡更换", "SIM Card Change Detected");
+        string message = LocalizationService.L(
+            $"检测到您的 SIM 卡已由 {oldCarrier} 更换为 {newCarrier}，为确保各项功能正常使用，请重启软件。",
+            $"Your SIM card has changed from {oldCarrier} to {newCarrier}. Please restart the application to ensure all features work properly.");
+        string btnText = LocalizationService.L("确定", "OK");
+
+        var dialog = new Window
+        {
+            Title = title,
+            Width = 440,
+            SizeToContent = SizeToContent.Height,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = IsVisible ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
+            ShowInTaskbar = !IsVisible,
+            Topmost = true
+        };
+        if (IsVisible) dialog.Owner = this;
+
+        dialog.SourceInitialized += (_, _) =>
+        {
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(dialog).Handle;
+            var hMenu = GetSystemMenu(hwnd, false);
+            if (hMenu != IntPtr.Zero)
+                EnableMenuItem(hMenu, SC_CLOSE, MF_BYCOMMAND | MF_GRAYED);
+        };
+        dialog.Closing += (_, e) =>
+        {
+            if (!allowClose) e.Cancel = true;
+        };
+
+        var root = new StackPanel { Margin = new Thickness(24, 20, 24, 20) };
+        root.Children.Add(new TextBlock
+        {
+            Text = message,
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 14,
+            LineHeight = 22
+        });
+
+        var btnOk = new Button
+        {
+            Content = btnText,
+            IsDefault = true,
+            MinWidth = 104,
+            Height = 32,
+            Margin = new Thickness(0, 20, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        btnOk.Click += (_, _) =>
+        {
+            allowClose = true;
+            dialog.Close();
+        };
+        root.Children.Add(btnOk);
+        dialog.Content = root;
+
+        dialog.ShowDialog();
+
+        _forceExit = true;
+        _app.RestartApplication();
     }
 }

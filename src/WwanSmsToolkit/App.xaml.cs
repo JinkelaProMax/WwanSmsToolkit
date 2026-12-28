@@ -98,9 +98,45 @@ public partial class App : Application, IWwanHostContext
         Modules?.ShutdownAll();
         WwanService?.Dispose();
         TrayIcon?.Dispose();
-        _singleInstanceMutex?.ReleaseMutex();
+        try { _singleInstanceMutex?.ReleaseMutex(); } catch { }
         _singleInstanceMutex?.Dispose();
+        _singleInstanceMutex = null;
         base.OnExit(e);
+    }
+
+    /// <summary>
+    /// 安全释放所有底层句柄与单实例互斥锁，然后自动重新启动当前程序。
+    /// </summary>
+    public void RestartApplication()
+    {
+        try
+        {
+            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+            SystemEvents.SessionSwitch -= OnSessionSwitch;
+            Modules?.ShutdownAll();
+            WwanService?.Dispose();
+            TrayIcon?.Dispose();
+            try { _singleInstanceMutex?.ReleaseMutex(); } catch { }
+            _singleInstanceMutex?.Dispose();
+            _singleInstanceMutex = null;
+
+            string? exePath = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(exePath))
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exePath)
+                {
+                    UseShellExecute = true
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            LogService?.Warn($"自动重启程序失败: {ex.Message}");
+        }
+        finally
+        {
+            Shutdown();
+        }
     }
 
     private DateTime _lastWakeReconnect = DateTime.MinValue;

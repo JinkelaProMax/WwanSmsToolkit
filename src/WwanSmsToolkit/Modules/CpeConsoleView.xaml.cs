@@ -22,6 +22,7 @@ public partial class CpeConsoleView : UserControl
     private readonly List<SignalSample> _samples = new();
     private int _hoverIndex = -1;
     private string _lastBandKey = string.Empty;
+    private string _lastApn = string.Empty;
     private QmiGnssFix? _lastGnssFix;
     private bool _gnssRunning;
     private bool _isRefreshingRf;
@@ -119,6 +120,7 @@ public partial class CpeConsoleView : UserControl
 
     private async void BtnRefreshNow_Click(object sender, RoutedEventArgs e)
     {
+        await Task.Run(() => _host.WwanService.RefreshDeviceStatus(forceRequeryInterface: true));
         await RefreshRfAsync();
         await RefreshHardwareHealthAsync();
     }
@@ -152,6 +154,16 @@ public partial class CpeConsoleView : UserControl
 
         if (snap.HasNr || snap.HasLte)
             _host.WwanService.ApplyQmiSnapshotToStatus(snap);
+
+        // 若检测到数据承载 APN 发生变化（例如换卡导致 ctnet -> 3GNET），触发轻量级 SIM 换卡检测
+        if (!string.IsNullOrEmpty(snap.Apn) && snap.Apn != "-")
+        {
+            if (!string.IsNullOrEmpty(_lastApn) && !string.Equals(_lastApn, snap.Apn, StringComparison.OrdinalIgnoreCase))
+            {
+                _ = Task.Run(() => _host.WwanService.CheckForSimSwap());
+            }
+            _lastApn = snap.Apn;
+        }
 
         var st = _host.WwanService.Status;
         TxtCzImei.Text = st.DeviceId;
@@ -591,6 +603,13 @@ public partial class CpeConsoleView : UserControl
         TxtTxPower.Text = hw.TxPowerDbm.HasValue ? $"{hw.TxPowerDbm.Value:0.0} dBm" : Services.LocalizationService.L("空闲 / 未发射", "Idle / Not Transmitting");
         TxtModemTemps.Text = hw.Temperatures;
         SimSlotsGrid.ItemsSource = hw.Slots;
+
+        // 若 QMI UIM 检测到当前激活卡槽的 ICCID 与初始 SIM 不一致，触发轻量级换卡检测弹窗
+        var activeSlot = hw.Slots.FirstOrDefault(x => x.IsActive && !string.IsNullOrWhiteSpace(x.IccId) && x.IccId != "-");
+        if (activeSlot != null && !string.Equals(activeSlot.IccId, _host.WwanService.Status.SimIccId, StringComparison.OrdinalIgnoreCase))
+        {
+            _ = Task.Run(() => _host.WwanService.CheckForSimSwap());
+        }
     }
 
     private async void BtnSwitchSlot1_Click(object sender, RoutedEventArgs e) => await SwitchSlotWithConfirmAsync(1);
