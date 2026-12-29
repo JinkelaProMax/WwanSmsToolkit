@@ -55,6 +55,34 @@ public class CpeConsoleModule : IWwanFeatureModule
         _qmi?.ResetSessionCache();
     }
 
+    /// <summary>
+    /// 锁屏/休眠唤醒后的轻量健康探测：先尝试直接用现有 QMI 会话刷新一次，
+    /// 如果会话依然存活就无需暴力销毁重建 COM 通道；同时同步更新 CPE 控制台界面。
+    /// </summary>
+    public async Task<bool> ProbeAndRefreshAfterWakeAsync()
+    {
+        if (!_host.Settings.IsCpeConsoleUnlocked || !_host.WwanService.Status.IsConnected)
+            return false;
+
+        var snap = await _qmi.QueryFullSnapshotAsync();
+        bool alive = snap != null && (snap.HasNr || snap.HasLte || (!string.IsNullOrEmpty(snap.Apn) && snap.Apn != "-"));
+        if (alive && snap != null)
+        {
+            if (snap.HasNr || snap.HasLte)
+                _host.WwanService.ApplyQmiSnapshotToStatus(snap);
+
+            if (_view != null)
+                await _view.Dispatcher.InvokeAsync(() => _view.RefreshAfterWake());
+        }
+        return alive;
+    }
+
+    public void TriggerViewRefreshAfterWake()
+    {
+        if (_view != null)
+            _ = _view.Dispatcher.InvokeAsync(() => _view.RefreshAfterWake());
+    }
+
     public async Task RefreshBottomBarFromQmiAsync()
     {
         if (!_host.Settings.IsCpeConsoleUnlocked || !_host.WwanService.Status.IsConnected)

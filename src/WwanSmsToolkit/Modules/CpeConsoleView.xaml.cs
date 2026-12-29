@@ -118,6 +118,15 @@ public partial class CpeConsoleView : UserControl
         }
     }
 
+    public void RefreshAfterWake()
+    {
+        if (_host.Settings.IsCpeConsoleUnlocked)
+        {
+            _ = RefreshRfAsync();
+            _ = RefreshHardwareHealthAsync();
+        }
+    }
+
     private async void BtnRefreshNow_Click(object sender, RoutedEventArgs e)
     {
         await Task.Run(() => _host.WwanService.RefreshDeviceStatus(forceRequeryInterface: true));
@@ -210,16 +219,20 @@ public partial class CpeConsoleView : UserControl
         TxtCzBand.Text = mainBand;
 
         TxtNrRsrp.Text = snap.NrRsrpDbm.HasValue ? $"{snap.NrRsrpDbm.Value} dBm" : "-";
-        TxtNrSinr.Text = snap.NrSinrDb.HasValue ? $"{snap.NrSinrDb.Value:0.#} dB" : "-";
+        // 若本次 SINR 为 DRX 休眠占位值被过滤(null)，优先显示状态中保留的最近有效值
+        double? displayNrSinr = snap.NrSinrDb ?? (snap.HasNr ? st.NrSinrDb : null);
+        TxtNrSinr.Text = displayNrSinr.HasValue ? $"{displayNrSinr.Value:0.#} dB" : "-";
         TxtNrRsrq.Text = snap.NrRsrqDb.HasValue ? $"{snap.NrRsrqDb.Value:0.#} dB" : "-";
         TxtLteBand.Text = snap.HasLte ? snap.LteBand : "-";
         TxtLteRsrp.Text = snap.LteRsrpDbm.HasValue
             ? $"{snap.LteRsrpDbm.Value} dBm / {(snap.LteRsrqDb.HasValue ? $"{snap.LteRsrqDb.Value} dB" : "-")}"
             : "-";
 
-        // 更新波形图采样
+        // 更新波形图采样（过滤掉 DRX 占位值，若 RSRP 有效但 SINR 瞬时为 null 则沿用上一有效 SINR）
         int? rsrp = snap.NrRsrpDbm ?? snap.LteRsrpDbm;
         double? sinr = snap.NrSinrDb ?? snap.LteSnrDb;
+        if (!sinr.HasValue && rsrp.HasValue && _samples.Count > 0)
+            sinr = _samples[^1].Sinr;
         if (rsrp.HasValue || sinr.HasValue)
         {
             _samples.Add(new SignalSample(DateTime.Now, rsrp, sinr));

@@ -116,7 +116,9 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         }
     }
 
-    public void Disconnect()
+    public void Disconnect() => _ = DisconnectAndWaitAsync(0);
+
+    public async Task DisconnectAndWaitAsync(int waitMs = 1500)
     {
         // 避免锁屏/休眠唤醒后在 UI 线程同步调用已失效 COM 代理的 CloseCommandSession / Unadvise 导致界面卡死
         var oldSmsCp = _smsCp; int oldSmsCookie = _smsCookie;
@@ -126,6 +128,7 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         var oldExtSvc = _basicConnectExtService;
         bool wasExtOpen = _dsSessionOpen;
         var oldQmiSvc = _qmiService;
+        var oldDsMgr = _dsManager;
 
         _smsCp = null; _smsCookie = 0;
         _signalCp = null; _signalCookie = 0;
@@ -146,7 +149,7 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
 
         QmiTransportReset?.Invoke();
 
-        _ = Task.Run(() =>
+        var cleanupTask = Task.Run(() =>
         {
             try { if (oldSmsCp != null && oldSmsCookie != 0) oldSmsCp.Unadvise(oldSmsCookie); } catch { }
             try { if (oldSigCp != null && oldSigCookie != 0) oldSigCp.Unadvise(oldSigCookie); } catch { }
@@ -154,11 +157,17 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
             try { if (oldDsCp != null && oldDsCookie != 0) oldDsCp.Unadvise(oldDsCookie); } catch { }
             try { if (wasExtOpen && oldExtSvc != null) oldExtSvc.CloseCommandSession(out _); } catch { }
             try { if (oldQmiSvc != null) oldQmiSvc.CloseCommandSession(out _); } catch { }
+            try { if (oldQmiSvc != null && Marshal.IsComObject(oldQmiSvc)) Marshal.FinalReleaseComObject(oldQmiSvc); } catch { }
+            try { if (oldExtSvc != null && Marshal.IsComObject(oldExtSvc)) Marshal.FinalReleaseComObject(oldExtSvc); } catch { }
+            try { if (oldDsMgr != null && Marshal.IsComObject(oldDsMgr)) Marshal.FinalReleaseComObject(oldDsMgr); } catch { }
         });
 
         Status.IsConnected = false;
         Status.ReadyState = LocalizationService.L("已停止", "Stopped");
         StatusUpdated?.Invoke();
+
+        if (waitMs > 0)
+            await Task.WhenAny(cleanupTask, Task.Delay(waitMs));
     }
 
     private void ResetStaleQmiTransport()
@@ -397,10 +406,20 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
 
             if (_qmiService == null)
             {
-                if (mgr.GetDeviceServicesContext(Status.InterfaceId, out var ctx) != 0 || ctx == null)
+                int ctxHr = mgr.GetDeviceServicesContext(Status.InterfaceId, out var ctx);
+                if (ctxHr != 0 || ctx == null)
+                {
+                    _log.Debug($"[QMI-TX] GetDeviceServicesContext 失败: hr=0x{ctxHr:X8}，重建通道");
+                    ResetStaleQmiTransport();
                     return null;
-                if (ctx.GetDeviceService(qmiUuid, out _qmiService) != 0 || _qmiService == null)
+                }
+                int svcHr = ctx.GetDeviceService(qmiUuid, out _qmiService);
+                if (svcHr != 0 || _qmiService == null)
+                {
+                    _log.Debug($"[QMI-TX] GetDeviceService(QMI) 失败: hr=0x{svcHr:X8}，重建通道");
+                    ResetStaleQmiTransport();
                     return null;
+                }
             }
 
             int openCheckHr = _qmiService.get_IsCommandSessionOpen(out int isOpen);
@@ -414,24 +433,28 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
             {
                 _qmiOpenTcs = new TaskCompletionSource<(int, byte[]?)>(TaskCreationOptions.RunContinuationsAsynchronously);
                 int openHr = _qmiService.OpenCommandSession(out _);
-                if (openHr != 0)
+                // 0x8007139F (ERROR_INVALID_STATE) 表示 WwanSvc 中会话已处于打开状态，直接继续发送命令
+                if (openHr != 0 && openHr != unchecked((int)0x8007139F))
                 {
                     _log.Debug($"[QMI-TX] OpenCommandSession 同步失败: hr=0x{openHr:X8}，重建通道");
                     ResetStaleQmiTransport();
                     return null;
                 }
-                if (await Task.WhenAny(_qmiOpenTcs.Task, Task.Delay(timeoutMs)) != _qmiOpenTcs.Task)
+                if (openHr == 0)
                 {
-                    _log.Debug($"[QMI-TX] OpenCommandSession 超时 ({timeoutMs}ms)，重建通道");
-                    ResetStaleQmiTransport();
-                    return null;
-                }
-                var (st, _) = await _qmiOpenTcs.Task;
-                if (st != 0)
-                {
-                    _log.Debug($"[QMI-TX] OpenCommandSession 回调失败: status=0x{st:X8}，重建通道");
-                    ResetStaleQmiTransport();
-                    return null;
+                    if (await Task.WhenAny(_qmiOpenTcs.Task, Task.Delay(timeoutMs)) != _qmiOpenTcs.Task)
+                    {
+                        _log.Debug($"[QMI-TX] OpenCommandSession 超时 ({timeoutMs}ms)，重建通道");
+                        ResetStaleQmiTransport();
+                        return null;
+                    }
+                    var (st, _) = await _qmiOpenTcs.Task;
+                    if (st != 0 && st != unchecked((int)0x8007139F))
+                    {
+                        _log.Debug($"[QMI-TX] OpenCommandSession 回调失败: status=0x{st:X8}，重建通道");
+                        ResetStaleQmiTransport();
+                        return null;
+                    }
                 }
             }
 
@@ -481,7 +504,9 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
             Status.NrArfcn = snap.NrArfcn;
             Status.NrRsrpDbm = snap.NrRsrpDbm;
             Status.NrRsrqDb = snap.NrRsrqDb;
-            Status.NrSinrDb = snap.NrSinrDb;
+            // 若本次 SINR 为 DRX 休眠占位值而被过滤(null)，保留上一次有效 SINR，避免底栏闪烁为 "-"
+            if (snap.NrSinrDb.HasValue)
+                Status.NrSinrDb = snap.NrSinrDb;
         }
         if (snap.HasLte)
         {

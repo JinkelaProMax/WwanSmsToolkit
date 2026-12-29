@@ -560,8 +560,10 @@ public class QmiClient
                 {
                     snap.HasNr = true;
                     snap.NrRsrpDbm = rsrp;
-                    if (snr != -32768) snap.NrSinrDb = Math.Round(snr * 0.1, 1);
-                    diag.AppendLine($"NR5G: RSRP={rsrp}dBm, SINR={snap.NrSinrDb}dB");
+                    // 高通 X62 在 NR5G 短周期 DRX 休眠/未测量瞬间会上报 -200 (0xFF38, -20.0 dB) 或 -32768 (0x8000) 占位值，过滤掉避免波形异常下探
+                    if (snr != -32768 && snr > -200 && snr <= 400)
+                        snap.NrSinrDb = Math.Round(snr * 0.1, 1);
+                    diag.AppendLine($"NR5G: RSRP={rsrp}dBm, SINR={snap.NrSinrDb}dB (raw={snr})");
                 }
             }
             else if (t == 0x18 && v.Length >= 2) // NR5G RSRQ
