@@ -221,7 +221,7 @@
                                 <Border Grid.Column="2" Padding="12" Style="{StaticResource CardPanelStyle}">
                                     <DockPanel>
                                         <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Cpe_HandoverTitle}" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                                        <TextBox x:Name="TxtHandoverLog" Height="150" IsReadOnly="True" TextWrapping="Wrap"
+                                        <TextBox x:Name="TxtHandoverLog" Height="150" IsReadOnly="True" IsUndoEnabled="False" UndoLimit="0" TextWrapping="Wrap"
                                                  AcceptsReturn="True" VerticalScrollBarVisibility="Auto"
                                                  FontFamily="Consolas" FontSize="11" BorderThickness="0" Background="Transparent"/>
                                     </DockPanel>

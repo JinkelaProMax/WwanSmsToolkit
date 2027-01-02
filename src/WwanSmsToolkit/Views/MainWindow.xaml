@@ -480,7 +480,7 @@
                             <TextBlock Grid.Column="0" Text="{DynamicResource Device_Title}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             <Button Grid.Column="1" Content="{DynamicResource Device_CopyAll}" Click="BtnCopyDeviceInfo_Click" Padding="12,4"/>
                         </Grid>
-                        <TextBox x:Name="DeviceLogBox" IsReadOnly="True" TextWrapping="Wrap"
+                        <TextBox x:Name="DeviceLogBox" IsReadOnly="True" IsUndoEnabled="False" UndoLimit="0" TextWrapping="Wrap"
                                  VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="13"/>
                     </DockPanel>
                 </Border>
@@ -538,7 +538,7 @@
                                 <Button Content="{DynamicResource Log_Clear}" Click="BtnClearLog_Click" Padding="10,4"/>
                             </StackPanel>
                         </Grid>
-                        <TextBox x:Name="AppLogBox" IsReadOnly="True" TextWrapping="Wrap"
+                        <TextBox x:Name="AppLogBox" IsReadOnly="True" IsUndoEnabled="False" UndoLimit="0" TextWrapping="Wrap"
                                  VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12"/>
                     </DockPanel>
                 </Border>

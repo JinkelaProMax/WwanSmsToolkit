@@ -15,4 +15,5 @@ public interface IWwanHostContext
     LogService LogService { get; }
     AppSettings Settings { get; }
     string DataDirectory { get; }
+    bool IsSystemPaused { get; }
 }

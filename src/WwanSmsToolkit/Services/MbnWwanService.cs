@@ -41,13 +41,37 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
     private IConnectionPoint? _dsCp;
     private int _dsCookie;
 
-    // 长短信分段重组缓存
-    private readonly Dictionary<string, Dictionary<int, DecodedSmsPdu>> _multipartCache = new();
+    // 长短信分段重组缓存（含时间戳以便清理残缺分段）
+    private readonly object _smsStateLock = new();
+    private readonly Dictionary<string, (DateTime CreatedUtc, Dictionary<int, DecodedSmsPdu> Parts)> _multipartCache = new();
     private readonly Dictionary<uint, Action<bool, int>> _pendingSendCallbacks = new();
 
     private string _initialIccid = string.Empty;
     private string _initialProviderName = string.Empty;
     private volatile bool _simSwapNotified;
+    private int _checkingSimSwap;
+
+    private static void SafeReleaseComObject(object? obj)
+    {
+        if (obj == null) return;
+        try
+        {
+            if (Marshal.IsComObject(obj))
+                Marshal.ReleaseComObject(obj);
+        }
+        catch { }
+    }
+
+    private static void SafeFinalReleaseComObject(object? obj)
+    {
+        if (obj == null) return;
+        try
+        {
+            if (Marshal.IsComObject(obj))
+                Marshal.FinalReleaseComObject(obj);
+        }
+        catch { }
+    }
 
     public WwanDeviceStatus Status { get; } = new();
     public string DetailedDeviceLog { get; private set; } = string.Empty;
@@ -86,6 +110,8 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
             }
 
             _activeInterface = (IMbnInterface)interfaces[0];
+            for (int i = 1; i < interfaces.Length; i++)
+                SafeReleaseComObject(interfaces[i]);
             _activeSms = _activeInterface as IMbnSms;
             _activeSignal = _activeInterface as IMbnSignal;
             _activeRegistration = _activeInterface as IMbnRegistration;
@@ -129,6 +155,8 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         bool wasExtOpen = _dsSessionOpen;
         var oldQmiSvc = _qmiService;
         var oldDsMgr = _dsManager;
+        var oldActiveInterface = _activeInterface;
+        var oldInterfaceManager = _interfaceManager;
 
         _smsCp = null; _smsCookie = 0;
         _signalCp = null; _signalCookie = 0;
@@ -147,6 +175,18 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         _qmiOpenTcs?.TrySetCanceled();
         _qmiCmdTcs?.TrySetCanceled();
 
+        List<Action<bool, int>> abortedSendCallbacks;
+        lock (_smsStateLock)
+        {
+            abortedSendCallbacks = _pendingSendCallbacks.Values.ToList();
+            _pendingSendCallbacks.Clear();
+            _multipartCache.Clear();
+        }
+        foreach (var cb in abortedSendCallbacks)
+        {
+            try { cb(false, unchecked((int)0x800704C7)); } catch { }
+        }
+
         QmiTransportReset?.Invoke();
 
         var cleanupTask = Task.Run(() =>
@@ -157,9 +197,15 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
             try { if (oldDsCp != null && oldDsCookie != 0) oldDsCp.Unadvise(oldDsCookie); } catch { }
             try { if (wasExtOpen && oldExtSvc != null) oldExtSvc.CloseCommandSession(out _); } catch { }
             try { if (oldQmiSvc != null) oldQmiSvc.CloseCommandSession(out _); } catch { }
-            try { if (oldQmiSvc != null && Marshal.IsComObject(oldQmiSvc)) Marshal.FinalReleaseComObject(oldQmiSvc); } catch { }
-            try { if (oldExtSvc != null && Marshal.IsComObject(oldExtSvc)) Marshal.FinalReleaseComObject(oldExtSvc); } catch { }
-            try { if (oldDsMgr != null && Marshal.IsComObject(oldDsMgr)) Marshal.FinalReleaseComObject(oldDsMgr); } catch { }
+            SafeFinalReleaseComObject(oldSmsCp);
+            SafeFinalReleaseComObject(oldSigCp);
+            SafeFinalReleaseComObject(oldRegCp);
+            SafeFinalReleaseComObject(oldDsCp);
+            SafeFinalReleaseComObject(oldQmiSvc);
+            SafeFinalReleaseComObject(oldExtSvc);
+            SafeFinalReleaseComObject(oldDsMgr);
+            SafeFinalReleaseComObject(oldActiveInterface);
+            SafeFinalReleaseComObject(oldInterfaceManager);
         });
 
         Status.IsConnected = false;
@@ -174,6 +220,7 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
     {
         var oldDsCp = _dsCp; int oldDsCookie = _dsCookie;
         var oldQmiSvc = _qmiService;
+        var oldDsMgr = _dsManager;
         _dsCp = null; _dsCookie = 0;
         _qmiService = null;
         _dsManager = null;
@@ -185,6 +232,9 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         {
             try { if (oldDsCp != null && oldDsCookie != 0) oldDsCp.Unadvise(oldDsCookie); } catch { }
             try { if (oldQmiSvc != null) oldQmiSvc.CloseCommandSession(out _); } catch { }
+            SafeFinalReleaseComObject(oldDsCp);
+            SafeFinalReleaseComObject(oldQmiSvc);
+            SafeFinalReleaseComObject(oldDsMgr);
         });
     }
 
@@ -247,11 +297,18 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
                 return;
             }
 
-            hr = ctx.GetDeviceService(MbimCellParser.BasicConnectExtServiceUuid, out _basicConnectExtService);
-            if (hr != 0 || _basicConnectExtService == null)
+            try
             {
-                _log.Debug($"[5G RF] 驱动未向用户态开放 MBIM BasicConnectExt 服务 (0x{hr:X8})，已启用 4G/5G RSRP 估算模型。");
-                return;
+                hr = ctx.GetDeviceService(MbimCellParser.BasicConnectExtServiceUuid, out _basicConnectExtService);
+                if (hr != 0 || _basicConnectExtService == null)
+                {
+                    _log.Debug($"[5G RF] 驱动未向用户态开放 MBIM BasicConnectExt 服务 (0x{hr:X8})，已启用 4G/5G RSRP 估算模型。");
+                    return;
+                }
+            }
+            finally
+            {
+                SafeReleaseComObject(ctx);
             }
 
             hr = _basicConnectExtService.OpenCommandSession(out uint reqId);
@@ -297,10 +354,17 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         }
         else
         {
+            IMbnDeviceServicesManager? tempMgr = null;
+            IMbnDeviceServicesContext? ctx = null;
             try
             {
-                var mgr = _dsManager ?? (IMbnDeviceServicesManager)new MbnDeviceServicesManagerClass();
-                int hr = mgr.GetDeviceServicesContext(Status.InterfaceId, out var ctx);
+                var mgr = _dsManager;
+                if (mgr == null)
+                {
+                    tempMgr = (IMbnDeviceServicesManager)new MbnDeviceServicesManagerClass();
+                    mgr = tempMgr;
+                }
+                int hr = mgr.GetDeviceServicesContext(Status.InterfaceId, out ctx);
                 if (hr != 0 || ctx == null)
                 {
                     sb.AppendLine($"  GetDeviceServicesContext 失败: HRESULT=0x{hr:X8}");
@@ -333,6 +397,11 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
             catch (Exception ex)
             {
                 sb.AppendLine($"  枚举异常: {ex.Message}");
+            }
+            finally
+            {
+                SafeReleaseComObject(ctx);
+                SafeReleaseComObject(tempMgr);
             }
         }
 
@@ -392,7 +461,7 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         const string qmiUuid = "{D1A30BC2-F97A-6E43-BF65-C7E24FB0F0D3}";
         if (string.IsNullOrWhiteSpace(Status.InterfaceId)) return null;
 
-        await _qmiTransportLock.WaitAsync();
+        await _qmiTransportLock.WaitAsync().ConfigureAwait(false);
         try
         {
             var mgr = _dsManager ?? (IMbnDeviceServicesManager)new MbnDeviceServicesManagerClass();
@@ -413,12 +482,19 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
                     ResetStaleQmiTransport();
                     return null;
                 }
-                int svcHr = ctx.GetDeviceService(qmiUuid, out _qmiService);
-                if (svcHr != 0 || _qmiService == null)
+                try
                 {
-                    _log.Debug($"[QMI-TX] GetDeviceService(QMI) 失败: hr=0x{svcHr:X8}，重建通道");
-                    ResetStaleQmiTransport();
-                    return null;
+                    int svcHr = ctx.GetDeviceService(qmiUuid, out _qmiService);
+                    if (svcHr != 0 || _qmiService == null)
+                    {
+                        _log.Debug($"[QMI-TX] GetDeviceService(QMI) 失败: hr=0x{svcHr:X8}，重建通道");
+                        ResetStaleQmiTransport();
+                        return null;
+                    }
+                }
+                finally
+                {
+                    SafeReleaseComObject(ctx);
                 }
             }
 
@@ -442,13 +518,17 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
                 }
                 if (openHr == 0)
                 {
-                    if (await Task.WhenAny(_qmiOpenTcs.Task, Task.Delay(timeoutMs)) != _qmiOpenTcs.Task)
+                    int st;
+                    try
+                    {
+                        (st, _) = await _qmiOpenTcs.Task.WaitAsync(TimeSpan.FromMilliseconds(timeoutMs)).ConfigureAwait(false);
+                    }
+                    catch (TimeoutException)
                     {
                         _log.Debug($"[QMI-TX] OpenCommandSession 超时 ({timeoutMs}ms)，重建通道");
                         ResetStaleQmiTransport();
                         return null;
                     }
-                    var (st, _) = await _qmiOpenTcs.Task;
                     if (st != 0 && st != unchecked((int)0x8007139F))
                     {
                         _log.Debug($"[QMI-TX] OpenCommandSession 回调失败: status=0x{st:X8}，重建通道");
@@ -466,13 +546,18 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
                 ResetStaleQmiTransport();
                 return null;
             }
-            if (await Task.WhenAny(_qmiCmdTcs.Task, Task.Delay(timeoutMs)) != _qmiCmdTcs.Task)
+            int cmdSt;
+            byte[]? data;
+            try
+            {
+                (cmdSt, data) = await _qmiCmdTcs.Task.WaitAsync(TimeSpan.FromMilliseconds(timeoutMs)).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
             {
                 _log.Debug($"[QMI-TX] 等待基带响应超时 ({timeoutMs}ms)，自动重建 QMI 会话");
                 ResetStaleQmiTransport();
                 return null;
             }
-            var (cmdSt, data) = await _qmiCmdTcs.Task;
             if (cmdSt != 0)
             {
                 _log.Debug($"[QMI-RX] 基带返回错误 status=0x{cmdSt:X8}，自动重建 QMI 会话");
@@ -627,13 +712,16 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
     {
         if (forceRequeryInterface)
         {
+            MbnInterfaceManagerClass? mgr = null;
             try
             {
-                var mgr = new MbnInterfaceManagerClass();
+                mgr = new MbnInterfaceManagerClass();
                 var imgr = (IMbnInterfaceManager)mgr;
                 if (imgr.GetInterfaces(out object[] ifaces) == 0 && ifaces != null && ifaces.Length > 0)
                 {
                     _activeInterface = (IMbnInterface)ifaces[0];
+                    for (int i = 1; i < ifaces.Length; i++)
+                        SafeReleaseComObject(ifaces[i]);
                     _activeSms = _activeInterface as IMbnSms;
                     _activeSignal = _activeInterface as IMbnSignal;
                     _activeRegistration = _activeInterface as IMbnRegistration;
@@ -643,6 +731,10 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
             catch (Exception ex)
             {
                 _log.Debug($"重新获取 MBN 接口时跳过: {ex.Message}");
+            }
+            finally
+            {
+                SafeReleaseComObject(mgr);
             }
         }
 
@@ -667,12 +759,19 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
 
             if (_activeInterface.GetSubscriberInformation(out var sub) == 0 && sub != null)
             {
-                if (sub.get_SubscriberID(out string imsi) == 0) Status.SubscriberId = imsi ?? "-";
-                if (sub.get_SimIccID(out string iccid) == 0) Status.SimIccId = iccid ?? "-";
-                if (sub.get_TelephoneNumbers(out string[] nums) == 0 && nums?.Length > 0)
-                    Status.PhoneNumber = string.Join(", ", nums);
-                else
-                    Status.PhoneNumber = "-";
+                try
+                {
+                    if (sub.get_SubscriberID(out string imsi) == 0) Status.SubscriberId = imsi ?? "-";
+                    if (sub.get_SimIccID(out string iccid) == 0) Status.SimIccId = iccid ?? "-";
+                    if (sub.get_TelephoneNumbers(out string[] nums) == 0 && nums?.Length > 0)
+                        Status.PhoneNumber = string.Join(", ", nums);
+                    else
+                        Status.PhoneNumber = "-";
+                }
+                finally
+                {
+                    SafeReleaseComObject(sub);
+                }
             }
 
             if (_activeRegistration != null)
@@ -873,12 +972,15 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
                     return tcs.Task;
                 }
                 _log.Debug($"已提交短信段 RequestID={reqId}, TPDU={pdu.TpduLength}B");
-                _pendingSendCallbacks[reqId] = (ok, status) =>
+                lock (_smsStateLock)
                 {
-                    if (!ok) allOk = false;
-                    if (Interlocked.Decrement(ref remaining) == 0)
-                        tcs.TrySetResult(allOk);
-                };
+                    _pendingSendCallbacks[reqId] = (ok, status) =>
+                    {
+                        if (!ok) allOk = false;
+                        if (Interlocked.Decrement(ref remaining) == 0)
+                            tcs.TrySetResult(allOk);
+                    };
+                }
             }
         }
         catch (Exception ex)
@@ -954,32 +1056,46 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
     {
         bool ok = status == 0;
         _log.Info($"短信发送完成: Req={requestID}, 结果={(ok ? "成功" : $"失败(0x{status:X8})")}");
-        if (_pendingSendCallbacks.Remove(requestID, out var cb))
-            cb(ok, status);
+        Action<bool, int>? cb = null;
+        lock (_smsStateLock)
+        {
+            _pendingSendCallbacks.Remove(requestID, out cb);
+        }
+        cb?.Invoke(ok, status);
         return 0;
     }
 
     public int OnSmsReadComplete(IMbnSms sms, MBN_SMS_FORMAT smsFormat, object[] readMsgs, bool moreMsgs, uint requestID, int status)
     {
         _log.Info($"短信读取回调: Req={requestID}, 条数={readMsgs?.Length ?? 0}, More={moreMsgs}, Status=0x{status:X8}");
-        if (status != 0 || readMsgs == null) return 0;
+        if (readMsgs == null) return 0;
 
-        foreach (var obj in readMsgs)
+        try
         {
-            if (obj is not IMbnSmsReadMsgPdu pduMsg) continue;
-            try
-            {
-                pduMsg.get_Index(out uint idx);
-                pduMsg.get_Status(out var msgStatus);
-                pduMsg.get_PduData(out string pduHex);
+            if (status != 0) return 0;
 
-                var decoded = PduCodec.DecodePdu(pduHex);
-                ProcessDecodedPdu(idx, msgStatus, decoded, isClass0: false, rawPdu: pduHex);
-            }
-            catch (Exception ex)
+            foreach (var obj in readMsgs)
             {
-                _log.Error($"解析 PDU 短信失败: {ex.Message}");
+                if (obj is not IMbnSmsReadMsgPdu pduMsg) continue;
+                try
+                {
+                    pduMsg.get_Index(out uint idx);
+                    pduMsg.get_Status(out var msgStatus);
+                    pduMsg.get_PduData(out string pduHex);
+
+                    var decoded = PduCodec.DecodePdu(pduHex);
+                    ProcessDecodedPdu(idx, msgStatus, decoded, isClass0: false, rawPdu: pduHex);
+                }
+                catch (Exception ex)
+                {
+                    _log.Error($"解析 PDU 短信失败: {ex.Message}");
+                }
             }
+        }
+        finally
+        {
+            foreach (var obj in readMsgs)
+                SafeReleaseComObject(obj);
         }
         return 0;
     }
@@ -988,13 +1104,21 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
     {
         _log.Info("收到 Class 0 闪信！");
         if (readMsgs == null) return 0;
-        foreach (var obj in readMsgs)
+        try
         {
-            if (obj is IMbnSmsReadMsgPdu pduMsg && pduMsg.get_PduData(out string pduHex) == 0)
+            foreach (var obj in readMsgs)
             {
-                var decoded = PduCodec.DecodePdu(pduHex);
-                ProcessDecodedPdu(0, MBN_MSG_STATUS.MBN_MSG_STATUS_NEW, decoded, isClass0: true, rawPdu: pduHex);
+                if (obj is IMbnSmsReadMsgPdu pduMsg && pduMsg.get_PduData(out string pduHex) == 0)
+                {
+                    var decoded = PduCodec.DecodePdu(pduHex);
+                    ProcessDecodedPdu(0, MBN_MSG_STATUS.MBN_MSG_STATUS_NEW, decoded, isClass0: true, rawPdu: pduHex);
+                }
             }
+        }
+        finally
+        {
+            foreach (var obj in readMsgs)
+                SafeReleaseComObject(obj);
         }
         return 0;
     }
@@ -1023,19 +1147,25 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
     /// <summary>
     /// 轻量级只读检测 SIM 卡是否发生热插拔更换（不修改当前运行中的 COM 句柄），
     /// 若检测到 ICCID 变化则触发 SimCardChanged 事件提示重启软件。
+    /// 每次检测结束后均显式释放临时 COM 对象，防止长期轮询导致原生 COM/RPC 句柄与内存泄漏。
     /// </summary>
     public void CheckForSimSwap()
     {
         if (_simSwapNotified || string.IsNullOrEmpty(_initialIccid)) return;
+        if (Interlocked.Exchange(ref _checkingSimSwap, 1) != 0) return;
+
+        MbnInterfaceManagerClass? mgr = null;
+        object[]? ifaces = null;
+        IMbnSubscriberInformation? sub = null;
         try
         {
-            var mgr = new MbnInterfaceManagerClass();
+            mgr = new MbnInterfaceManagerClass();
             var imgr = (IMbnInterfaceManager)mgr;
-            if (imgr.GetInterfaces(out object[] ifaces) != 0 || ifaces == null || ifaces.Length == 0)
+            if (imgr.GetInterfaces(out ifaces) != 0 || ifaces == null || ifaces.Length == 0)
                 return;
 
             var iface = (IMbnInterface)ifaces[0];
-            if (iface.GetSubscriberInformation(out var sub) != 0 || sub == null)
+            if (iface.GetSubscriberInformation(out sub) != 0 || sub == null)
                 return;
 
             if (sub.get_SimIccID(out string newIccid) != 0 || string.IsNullOrWhiteSpace(newIccid) || newIccid == "-")
@@ -1074,6 +1204,17 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         catch (Exception ex)
         {
             _log.Debug($"SIM 换卡检测跳过: {ex.Message}");
+        }
+        finally
+        {
+            SafeReleaseComObject(sub);
+            if (ifaces != null)
+            {
+                foreach (var obj in ifaces)
+                    SafeReleaseComObject(obj);
+            }
+            SafeReleaseComObject(mgr);
+            Interlocked.Exchange(ref _checkingSimSwap, 0);
         }
     }
 
@@ -1217,18 +1358,31 @@ public sealed class MbnWwanService : IMbnSmsEvents, IMbnSignalEvents, IMbnRegist
         if (decoded.IsMultipart && decoded.TotalParts > 1)
         {
             string key = $"{decoded.Sender}_{decoded.ConcatRef}_{decoded.TotalParts}";
-            if (!_multipartCache.TryGetValue(key, out var parts))
+            lock (_smsStateLock)
             {
-                parts = new Dictionary<int, DecodedSmsPdu>();
-                _multipartCache[key] = parts;
+                var now = DateTime.UtcNow;
+                if (_multipartCache.Count > 32)
+                {
+                    var expired = _multipartCache
+                        .Where(kv => (now - kv.Value.CreatedUtc).TotalMinutes > 30)
+                        .Select(kv => kv.Key)
+                        .ToList();
+                    foreach (var k in expired) _multipartCache.Remove(k);
+                }
+
+                if (!_multipartCache.TryGetValue(key, out var entry))
+                {
+                    entry = (now, new Dictionary<int, DecodedSmsPdu>());
+                    _multipartCache[key] = entry;
+                }
+                entry.Parts[decoded.PartNumber] = decoded;
+
+                if (entry.Parts.Count < decoded.TotalParts)
+                    return; // 等待其余分段到达
+
+                finalBody = string.Concat(entry.Parts.OrderBy(kv => kv.Key).Select(kv => kv.Value.Body));
+                _multipartCache.Remove(key);
             }
-            parts[decoded.PartNumber] = decoded;
-
-            if (parts.Count < decoded.TotalParts)
-                return; // 等待其余分段到达
-
-            finalBody = string.Concat(parts.OrderBy(kv => kv.Key).Select(kv => kv.Value.Body));
-            _multipartCache.Remove(key);
         }
 
         var folder = decoded.IsStatusReport ? SmsFolder.Reports : msgStatus switch

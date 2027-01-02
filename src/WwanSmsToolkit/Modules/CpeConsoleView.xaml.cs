@@ -14,18 +14,74 @@ public partial class CpeConsoleView : UserControl
 {
     private record SignalSample(DateTime Time, int? Rsrp, double? Sinr);
 
+    private const int MaxHandoverLogLines = 200;
+
+    private static readonly SolidColorBrush ChartAxisBrush = FreezeBrush(Color.FromArgb(90, 128, 128, 128));
+    private static readonly SolidColorBrush ChartGridBrush = FreezeBrush(Color.FromArgb(40, 128, 128, 128));
+    private static readonly SolidColorBrush ChartRsrpBrush = FreezeBrush(Color.FromRgb(0x00, 0x78, 0xD4));
+    private static readonly SolidColorBrush ChartSinrBrush = FreezeBrush(Color.FromRgb(0x10, 0x7C, 0x10));
+    private static readonly SolidColorBrush ChartCrosshairBrush = FreezeBrush(Color.FromArgb(140, 128, 128, 128));
+    private static readonly SolidColorBrush SkyRingStrokeBrush = FreezeBrush(Color.FromArgb(90, 128, 128, 128));
+    private static readonly SolidColorBrush SkyRingOuterFillBrush = FreezeBrush(Color.FromArgb(24, 128, 128, 128));
+    private static readonly SolidColorBrush SkyRingInnerFillBrush = FreezeBrush(Color.FromArgb(32, 128, 128, 128));
+    private static readonly DoubleCollection GridDashArray = FreezeDash(3, 3);
+    private static readonly DoubleCollection CrosshairDashArray = FreezeDash(2, 2);
+    private static readonly FontFamily ConsolasFont = new("Consolas");
+    private static readonly System.Windows.Media.Effects.DropShadowEffect SatBadgeShadow = FreezeShadow();
+
     private readonly IWwanHostContext _host;
     private readonly QmiClient _qmi;
     private readonly DispatcherTimer _timer = new();
 
     // 实时波形采样缓冲（最近 60 个点）
     private readonly List<SignalSample> _samples = new();
+    private readonly Queue<string> _handoverLines = new(MaxHandoverLogLines);
     private int _hoverIndex = -1;
     private string _lastBandKey = string.Empty;
     private string _lastApn = string.Empty;
     private QmiGnssFix? _lastGnssFix;
     private bool _gnssRunning;
     private bool _isRefreshingRf;
+
+    private static SolidColorBrush FreezeBrush(Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
+    }
+
+    private static DoubleCollection FreezeDash(params double[] values)
+    {
+        var dc = new DoubleCollection(values);
+        dc.Freeze();
+        return dc;
+    }
+
+    private static System.Windows.Media.Effects.DropShadowEffect FreezeShadow()
+    {
+        var eff = new System.Windows.Media.Effects.DropShadowEffect
+        {
+            Color = Colors.Black,
+            BlurRadius = 4,
+            ShadowDepth = 1,
+            Opacity = 0.28
+        };
+        eff.Freeze();
+        return eff;
+    }
+
+    private bool IsHostWindowActive()
+    {
+        var win = Window.GetWindow(this);
+        return win != null && win.IsVisible && win.WindowState != WindowState.Minimized;
+    }
+
+    public bool IsAutoRefreshActivelyPolling =>
+        IsVisible &&
+        _host.Settings.IsCpeConsoleUnlocked &&
+        ChkAutoRefresh.IsChecked == true &&
+        !_host.IsSystemPaused &&
+        IsHostWindowActive();
 
     public CpeConsoleView(IWwanHostContext host, QmiClient qmi)
     {
@@ -41,10 +97,19 @@ public partial class CpeConsoleView : UserControl
             else RedrawSkyplot();
         });
 
+        SignalChartCanvas.IsVisibleChanged += (_, _) =>
+        {
+            if (SignalChartCanvas.IsVisible) RedrawSignalChart();
+        };
+        SkyplotCanvas.IsVisibleChanged += (_, _) =>
+        {
+            if (SkyplotCanvas.IsVisible) RedrawSkyplot();
+        };
+
         _timer.Interval = TimeSpan.FromSeconds(5);
         _timer.Tick += async (_, _) =>
         {
-            if (IsVisible && _host.Settings.IsCpeConsoleUnlocked && ChkAutoRefresh.IsChecked == true)
+            if (IsAutoRefreshActivelyPolling)
                 await RefreshRfAsync();
         };
 
@@ -240,14 +305,17 @@ public partial class CpeConsoleView : UserControl
         }
         RedrawSignalChart();
 
-        // 记录基站/频段切换日志
+        // 记录基站/频段切换日志（限制最多保留 200 条，防止长期运行 TextBox 无限膨胀）
         string bandKey = $"{_host.WwanService.Status.DataClass}|{snap.NrBand}|{snap.LteBand}|{snap.ServingPci}";
         if (bandKey != _lastBandKey && (snap.HasNr || snap.HasLte))
         {
             string info = $"[{DateTime.Now:HH:mm:ss}] {_host.WwanService.Status.DataClass} {(string.IsNullOrEmpty(snap.NrBand) ? snap.LteBand : snap.NrBand)}" +
                           (snap.ServingPci.HasValue ? $" PCI={snap.ServingPci}" : "") +
                           (rsrp.HasValue ? $" ({rsrp} dBm)" : "");
-            TxtHandoverLog.AppendText(info + Environment.NewLine);
+            _handoverLines.Enqueue(info);
+            while (_handoverLines.Count > MaxHandoverLogLines)
+                _handoverLines.Dequeue();
+            TxtHandoverLog.Text = string.Join(Environment.NewLine, _handoverLines);
             TxtHandoverLog.ScrollToEnd();
             _lastBandKey = bandKey;
         }
@@ -300,6 +368,7 @@ public partial class CpeConsoleView : UserControl
 
     private void RedrawSignalChart()
     {
+        if (!SignalChartCanvas.IsVisible) return;
         double w = SignalChartCanvas.ActualWidth;
         double h = SignalChartCanvas.ActualHeight;
         double plotW = w - PadLeft - PadRight;
@@ -308,10 +377,10 @@ public partial class CpeConsoleView : UserControl
 
         SignalChartCanvas.Children.Clear();
 
-        var axisBrush = new SolidColorBrush(Color.FromArgb(90, 128, 128, 128));
-        var gridBrush = new SolidColorBrush(Color.FromArgb(40, 128, 128, 128));
-        var rsrpBrush = new SolidColorBrush(Color.FromRgb(0x00, 0x78, 0xD4));
-        var sinrBrush = new SolidColorBrush(Color.FromRgb(0x10, 0x7C, 0x10));
+        var axisBrush = ChartAxisBrush;
+        var gridBrush = ChartGridBrush;
+        var rsrpBrush = ChartRsrpBrush;
+        var sinrBrush = ChartSinrBrush;
 
         // 4 条水平网格线 + 左 Y 轴 (RSRP -60..-120 dBm) + 右 Y 轴 (SINR 30..-10 dB)
         int[] rsrpTicks = { -60, -80, -100, -120 };
@@ -324,7 +393,7 @@ public partial class CpeConsoleView : UserControl
                 X1 = PadLeft, X2 = PadLeft + plotW, Y1 = y, Y2 = y,
                 Stroke = i == 3 ? axisBrush : gridBrush,
                 StrokeThickness = 1,
-                StrokeDashArray = i == 3 ? null : new DoubleCollection { 3, 3 }
+                StrokeDashArray = i == 3 ? null : GridDashArray
             });
 
             var leftLbl = new TextBlock { Text = rsrpTicks[i].ToString(), FontSize = 10, Foreground = rsrpBrush, Opacity = 0.85 };
@@ -356,7 +425,7 @@ public partial class CpeConsoleView : UserControl
         foreach (int xi in xIndices)
         {
             double x = GetX(xi);
-            var tLbl = new TextBlock { Text = _samples[xi].Time.ToString("HH:mm:ss"), FontSize = 10, Opacity = 0.65, FontFamily = new FontFamily("Consolas") };
+            var tLbl = new TextBlock { Text = _samples[xi].Time.ToString("HH:mm:ss"), FontSize = 10, Opacity = 0.65, FontFamily = ConsolasFont };
             Canvas.SetLeft(tLbl, Math.Clamp(x - 24, PadLeft, PadLeft + plotW - 48));
             Canvas.SetTop(tLbl, PadTop + plotH + 4);
             SignalChartCanvas.Children.Add(tLbl);
@@ -386,9 +455,9 @@ public partial class CpeConsoleView : UserControl
             SignalChartCanvas.Children.Add(new Line
             {
                 X1 = hx, X2 = hx, Y1 = PadTop, Y2 = PadTop + plotH,
-                Stroke = new SolidColorBrush(Color.FromArgb(140, 128, 128, 128)),
+                Stroke = ChartCrosshairBrush,
                 StrokeThickness = 1,
-                StrokeDashArray = new DoubleCollection { 2, 2 }
+                StrokeDashArray = CrosshairDashArray
             });
 
             var s = _samples[_hoverIndex];
@@ -466,6 +535,7 @@ public partial class CpeConsoleView : UserControl
 
     private void RedrawSkyplot()
     {
+        if (!SkyplotCanvas.IsVisible) return;
         double w = SkyplotCanvas.ActualWidth;
         double h = SkyplotCanvas.ActualHeight;
         if (w < 80 || h < 80) return;
@@ -477,9 +547,9 @@ public partial class CpeConsoleView : UserControl
         double maxR = Math.Min(w - 48, h - 72) / 2.0;
         if (maxR < 30) return;
 
-        var ringStroke = new SolidColorBrush(Color.FromArgb(90, 128, 128, 128));
-        var ringFillOuter = new SolidColorBrush(Color.FromArgb(24, 128, 128, 128));
-        var ringFillInner = new SolidColorBrush(Color.FromArgb(32, 128, 128, 128));
+        var ringStroke = SkyRingStrokeBrush;
+        var ringFillOuter = SkyRingOuterFillBrush;
+        var ringFillInner = SkyRingInnerFillBrush;
 
         // 三层同心圆（0° / 30° / 60° 高度角）
         double[] radii = { maxR, maxR * 2.0 / 3.0, maxR / 3.0 };
@@ -555,13 +625,7 @@ public partial class CpeConsoleView : UserControl
                 Width = fw,
                 Height = fh,
                 CornerRadius = new CornerRadius(1.5),
-                Effect = new System.Windows.Media.Effects.DropShadowEffect
-                {
-                    Color = Colors.Black,
-                    BlurRadius = 4,
-                    ShadowDepth = 1,
-                    Opacity = 0.28
-                },
+                Effect = SatBadgeShadow,
                 Child = new Image
                 {
                     Source = sat.FlagIcon,

@@ -1,6 +1,9 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -18,17 +21,35 @@ namespace WwanSmsToolkit.Views;
 
 public partial class MainWindow : Window
 {
+    private static readonly SolidColorBrush ConnectedDotBrush = CreateFrozenBrush(0x10, 0x7C, 0x10);
+    private static readonly SolidColorBrush DisconnectedDotBrush = CreateFrozenBrush(0xD1, 0x34, 0x38);
+
     private readonly App _app;
     private readonly DispatcherTimer _pollingTimer = new();
     private readonly DispatcherTimer _rfRefreshTimer = new();
+    private readonly DispatcherTimer _logFlushTimer = new();
+    private readonly ConcurrentQueue<string> _pendingLogLines = new();
     private readonly Dictionary<string, UIElement> _moduleViewCache = new();
     private SmsFolder _currentFolder = SmsFolder.Inbox;
     private string? _lastExtractedCode;
     private bool _forceExit;
     private bool _simSwapDialogShown;
+    private bool _isRfRefreshing;
+    private volatile bool _logViewActive;
+    private volatile bool _logOverflowed;
+    private long _lastSyncedLogVersion = -1;
+    private int _deviceUiRefreshQueued;
+    private DateTime _lastSimSwapCheckUtc = DateTime.MinValue;
     private AppThemePreference? _appliedTheme;
     private WindowBackdropPreference? _appliedBackdrop;
     private string _appliedModulesSignature = string.Empty;
+
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
 
     public MainWindow(App app)
     {
@@ -41,13 +62,13 @@ public partial class MainWindow : Window
         MountExtensionModules();
 
         _app.LogService.LogAdded += OnLogAdded;
-        _app.DataStore.DataChanged += () => Dispatcher.Invoke(RefreshMessagesAndCounts);
-        _app.WwanService.StatusUpdated += () => Dispatcher.Invoke(RefreshDeviceUi);
+        _app.DataStore.DataChanged += () => Dispatcher.BeginInvoke(RefreshMessagesAndCounts);
+        _app.WwanService.StatusUpdated += QueueDeviceUiRefresh;
         _app.WwanService.NewSmsReceived += OnNewSmsReceived;
         _app.WwanService.SimCardChanged += (oldCarrier, newCarrier) =>
             Dispatcher.BeginInvoke(() => ShowSimSwapRestartDialog(oldCarrier, newCarrier));
-        _app.SettingsService.SettingsChanged += _ => Dispatcher.Invoke(ApplyVisualSettings);
-        LocalizationService.LanguageChanged += () => Dispatcher.Invoke(() =>
+        _app.SettingsService.SettingsChanged += _ => Dispatcher.BeginInvoke(ApplyVisualSettings);
+        LocalizationService.LanguageChanged += () => Dispatcher.BeginInvoke(() =>
         {
             _app.WwanService.RefreshDeviceStatus();
             _app.WwanService.RebuildLocalizedDeviceLog();
@@ -56,43 +77,72 @@ public partial class MainWindow : Window
             MountExtensionModules();
         });
 
+        _logFlushTimer.Interval = TimeSpan.FromMilliseconds(250);
+        _logFlushTimer.Tick += (_, _) => FlushPendingLogsToUi();
+
         _pollingTimer.Tick += (_, _) =>
         {
             if (_app.WwanService.Status.IsConnected)
                 _app.WwanService.SynchronizeSms(MBN_SMS_FLAG.MBN_SMS_FLAG_NEW);
         };
 
-        // 仅在主窗口可见时每 8 秒刷新一次 5G 射频参数，隐藏到托盘后停止轮询以省电
+        // 仅在主窗口可见、未最小化且未锁屏/休眠时每 8 秒刷新一次 5G 射频参数，隐藏到托盘或锁屏后停止轮询以省电
         _rfRefreshTimer.Interval = TimeSpan.FromSeconds(8);
         _rfRefreshTimer.Tick += async (_, _) =>
         {
-            if (IsVisible && WindowState != WindowState.Minimized && _app.WwanService.Status.IsConnected)
+            if (_isRfRefreshing || _app.IsSystemPaused || !IsVisible || WindowState == WindowState.Minimized || !_app.WwanService.Status.IsConnected)
+                return;
+
+            _isRfRefreshing = true;
+            try
             {
-                _app.WwanService.RefreshDeviceStatus();
-                _ = Task.Run(() => _app.WwanService.CheckForSimSwap());
+                await Task.Run(() => _app.WwanService.RefreshDeviceStatus());
+
+                // 换卡检测降频至 60 秒一次（网络注册/APN/UIM 变更事件仍会立即触发），避免每 8 秒重复创建 COM 对象
+                if ((DateTime.UtcNow - _lastSimSwapCheckUtc).TotalSeconds >= 60)
+                {
+                    _lastSimSwapCheckUtc = DateTime.UtcNow;
+                    _ = Task.Run(() => _app.WwanService.CheckForSimSwap());
+                }
+
                 var cpe = _app.Modules.Modules.OfType<CpeConsoleModule>().FirstOrDefault();
                 if (cpe != null && _app.Settings.IsCpeConsoleUnlocked && _app.Settings.IsModuleEnabled(cpe.Id))
-                    await cpe.RefreshBottomBarFromQmiAsync();
+                {
+                    // 当 5G CPE 控制台正在前台自动轮询时，由其 5 秒定时器统一更新底栏射频，避免双定时器重复轮询 QMI
+                    if (!cpe.IsAutoRefreshActive)
+                        await cpe.RefreshBottomBarFromQmiAsync();
+                }
                 else
+                {
                     _app.WwanService.RequestLive5GCellInfo();
+                }
+            }
+            catch (Exception ex)
+            {
+                _app.LogService.Debug($"[RF 刷新] 定时刷新异常: {ex.Message}");
+            }
+            finally
+            {
+                _isRfRefreshing = false;
             }
         };
         _rfRefreshTimer.Start();
 
         Loaded += MainWindow_Loaded;
+        IsVisibleChanged += (_, _) => UpdateLogViewActiveState();
     }
 
-    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        AppLogBox.Text = _app.LogService.GetFullLog();
         DebugLogCheckBox.IsChecked = _app.Settings.EnableDebugLog;
         FolderNavList.SelectedIndex = 0;
+        UpdateLogViewActiveState();
 
         RefreshMessagesAndCounts();
         RefreshContacts();
 
-        // 连接真实 WWAN 接口并同步短信
-        if (_app.WwanService.Connect())
+        // 在后台线程连接真实 WWAN 接口（让 ThreadingModel=Both 的 MBN COM 对象驻留在 MTA，避免阻塞 UI 线程）
+        if (await _app.WwanService.ConnectAsync())
         {
             _app.WwanService.SynchronizeSms(MBN_SMS_FLAG.MBN_SMS_FLAG_ALL);
             if (_app.Settings.IsCpeConsoleUnlocked && _app.Settings.IsModuleEnabled(CpeConsoleModule.ModuleId))
@@ -270,19 +320,95 @@ public partial class MainWindow : Window
 
     private void OnLogAdded(string line)
     {
-        Dispatcher.BeginInvoke(() =>
+        // 日志页未处于可见状态时，不向 WPF TextBox 投递 UI 消息，避免长期挂机内存无限增长与 UI 线程卡死
+        if (!_logViewActive) return;
+
+        if (_pendingLogLines.Count >= 500)
         {
-            AppLogBox.AppendText(line + Environment.NewLine);
+            _logOverflowed = true;
+            return;
+        }
+        _pendingLogLines.Enqueue(line);
+    }
+
+    private void UpdateLogViewActiveState()
+    {
+        bool active = IsVisible && WindowState != WindowState.Minimized && LogView.Visibility == Visibility.Visible;
+        _logViewActive = active;
+        if (active)
+        {
+            SyncLogBoxFromService();
+            if (!_logFlushTimer.IsEnabled) _logFlushTimer.Start();
+        }
+        else
+        {
+            if (_logFlushTimer.IsEnabled) _logFlushTimer.Stop();
+            while (_pendingLogLines.TryDequeue(out _)) { }
+            _logOverflowed = false;
+        }
+    }
+
+    private void SyncLogBoxFromService()
+    {
+        while (_pendingLogLines.TryDequeue(out _)) { }
+        _logOverflowed = false;
+        long ver = _app.LogService.Version;
+        if (ver != _lastSyncedLogVersion)
+        {
+            AppLogBox.Text = _app.LogService.GetFullLog();
             AppLogBox.ScrollToEnd();
-        });
+            _lastSyncedLogVersion = ver;
+        }
+    }
+
+    private void FlushPendingLogsToUi()
+    {
+        if (!_logViewActive) return;
+
+        if (_logOverflowed)
+        {
+            SyncLogBoxFromService();
+            return;
+        }
+
+        if (_pendingLogLines.IsEmpty) return;
+
+        var sb = new StringBuilder();
+        while (_pendingLogLines.TryDequeue(out var line))
+            sb.AppendLine(line);
+
+        if (sb.Length == 0) return;
+
+        // 严格限制 AppLogBox 字符上限，超限时直接同步已裁剪的环形日志缓冲，彻底杜绝 TextBox 无限膨胀
+        if (AppLogBox.Text.Length + sb.Length > LogService.MaxBufferedChars)
+        {
+            AppLogBox.Text = _app.LogService.GetFullLog();
+            AppLogBox.ScrollToEnd();
+            _lastSyncedLogVersion = _app.LogService.Version;
+            return;
+        }
+
+        AppLogBox.AppendText(sb.ToString());
+        AppLogBox.ScrollToEnd();
+        _lastSyncedLogVersion = _app.LogService.Version;
+    }
+
+    private void QueueDeviceUiRefresh()
+    {
+        if (Interlocked.Exchange(ref _deviceUiRefreshQueued, 1) == 0)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                Interlocked.Exchange(ref _deviceUiRefreshQueued, 0);
+                RefreshDeviceUi();
+            });
+        }
     }
 
     private void RefreshDeviceUi()
     {
         var st = _app.WwanService.Status;
-        StatusDot.Fill = st.IsConnected
-            ? new SolidColorBrush(Color.FromRgb(0x10, 0x7C, 0x10))
-            : new SolidColorBrush(Color.FromRgb(0xD1, 0x34, 0x38));
+        StatusDot.Fill = st.IsConnected ? ConnectedDotBrush : DisconnectedDotBrush;
         StatusConnectionText.Text = st.IsConnected
             ? LocalizationService.L("已连接", "Connected")
             : LocalizationService.L("离线模式", "Offline");
@@ -300,8 +426,11 @@ public partial class MainWindow : Window
         string rfBrief = string.IsNullOrEmpty(st.StatusBarRfDetails) ? "" : $" | {st.StatusBarRfDetails}";
         _app.TrayIcon.UpdateTooltip($"WWAN SMS Toolkit - {st.ProviderName} ({st.DataClass}{rfBrief} {st.SignalStrengthPercent}%)");
 
-        StatusDataGrid.ItemsSource = _app.WwanService.GetStatusRows();
-        DeviceLogBox.Text = _app.WwanService.DetailedDeviceLog;
+        // 仅在状态页或设备诊断页实际可见时重建列表与文本，避免后台折叠状态下的无意义 WPF 布局/内存抖动
+        if (StatusView.Visibility == Visibility.Visible)
+            StatusDataGrid.ItemsSource = _app.WwanService.GetStatusRows();
+        if (DeviceView.Visibility == Visibility.Visible)
+            DeviceLogBox.Text = _app.WwanService.DetailedDeviceLog;
     }
 
     private void RefreshMessagesAndCounts()
@@ -355,6 +484,7 @@ public partial class MainWindow : Window
         LogView.Visibility = Visibility.Collapsed;
         ModuleHostView.Visibility = Visibility.Collapsed;
         view.Visibility = Visibility.Visible;
+        UpdateLogViewActiveState();
     }
 
     private void FolderNavList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -719,9 +849,16 @@ public partial class MainWindow : Window
         }
     }
 
-    private void BtnCopyDeviceInfo_Click(object sender, RoutedEventArgs e) => Clipboard.SetText(DeviceLogBox.Text);
-    private void BtnCopyLog_Click(object sender, RoutedEventArgs e) => Clipboard.SetText(AppLogBox.Text);
-    private void BtnClearLog_Click(object sender, RoutedEventArgs e) { _app.LogService.Clear(); AppLogBox.Clear(); }
+    private void BtnCopyDeviceInfo_Click(object sender, RoutedEventArgs e) => Clipboard.SetText(_app.WwanService.DetailedDeviceLog);
+    private void BtnCopyLog_Click(object sender, RoutedEventArgs e) => Clipboard.SetText(_app.LogService.GetFullLog());
+    private void BtnClearLog_Click(object sender, RoutedEventArgs e)
+    {
+        _app.LogService.Clear();
+        while (_pendingLogLines.TryDequeue(out _)) { }
+        _logOverflowed = false;
+        AppLogBox.Clear();
+        _lastSyncedLogVersion = _app.LogService.Version;
+    }
 
     private void DebugLogCheckBox_Changed(object sender, RoutedEventArgs e)
     {
@@ -744,6 +881,7 @@ public partial class MainWindow : Window
     {
         Hide();
         ShowInTaskbar = false;
+        UpdateLogViewActiveState();
     }
 
     private void RestoreFromTray()
@@ -752,12 +890,15 @@ public partial class MainWindow : Window
         Show();
         WindowState = WindowState.Normal;
         Activate();
+        UpdateLogViewActiveState();
     }
 
     private void MainWindow_StateChanged(object sender, EventArgs e)
     {
         if (WindowState == WindowState.Minimized && _app.Settings.HideWhenMinimized)
             HideToTray();
+        else
+            UpdateLogViewActiveState();
     }
 
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
@@ -782,6 +923,12 @@ public partial class MainWindow : Window
             }
         }
 
+        _pollingTimer.Stop();
+        _rfRefreshTimer.Stop();
+        _logFlushTimer.Stop();
+        _logViewActive = false;
+        _app.LogService.LogAdded -= OnLogAdded;
+        _app.WwanService.StatusUpdated -= QueueDeviceUiRefresh;
         Application.Current.Shutdown();
     }
 
@@ -790,7 +937,17 @@ public partial class MainWindow : Window
     private void ForceShutdown()
     {
         _forceExit = true;
+        _pollingTimer.Stop();
+        _rfRefreshTimer.Stop();
+        _logFlushTimer.Stop();
+        _logViewActive = false;
         Close();
+        _pollingTimer.Stop();
+        _rfRefreshTimer.Stop();
+        _logFlushTimer.Stop();
+        _logViewActive = false;
+        _app.LogService.LogAdded -= OnLogAdded;
+        _app.WwanService.StatusUpdated -= QueueDeviceUiRefresh;
         Application.Current.Shutdown();
     }
 

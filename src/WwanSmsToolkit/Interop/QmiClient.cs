@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Text;
 using WwanSmsToolkit.Services;
@@ -130,7 +131,7 @@ public class QmiClient
 
     private byte _ctlTxId = 2;
     private ushort _svcTxId = 1;
-    private readonly Dictionary<byte, byte> _clientIds = new();
+    private readonly ConcurrentDictionary<byte, byte> _clientIds = new();
     private readonly QmiGnssFix _latestGnss = new();
     private readonly HashSet<ushort> _usedSvIds = new();
     private readonly string? _clientCachePath;
@@ -188,7 +189,7 @@ public class QmiClient
                     byte.TryParse(parts[0], System.Globalization.NumberStyles.HexNumber, null, out byte svc) &&
                     byte.TryParse(parts[1], System.Globalization.NumberStyles.HexNumber, null, out byte cid))
                 {
-                    await ReleaseClientIdRawAsync(svc, cid);
+                    await ReleaseClientIdRawAsync(svc, cid).ConfigureAwait(false);
                     _log.Debug($"[QMI-CTL] 已回收上次残留 ClientID: Svc=0x{svc:X2} CID=0x{cid:X2}");
                 }
             }
@@ -202,20 +203,20 @@ public class QmiClient
         byte tx = ++_ctlTxId;
         if (tx == 0) tx = ++_ctlTxId;
         byte[] req = { 0x01, 0x10, 0x00, 0x00, SVC_CTL, 0x00, 0x00, tx, 0x23, 0x00, 0x05, 0x00, 0x01, 0x02, 0x00, serviceType, clientId };
-        await _wwan.SendRawQmiPacketAsync(req, 1500);
+        await _wwan.SendRawQmiPacketAsync(req, 1500).ConfigureAwait(false);
     }
 
     /// <summary>程序退出时向基带归还所有已申请的 QMI ClientID，防止基带句柄耗尽 (CLIENT_IDS_EXHAUSTED)</summary>
     public async Task ReleaseAllClientIdsAsync()
     {
-        if (_clientIds.Count == 0) return;
-        var snapshot = _clientIds.ToList();
+        if (_clientIds.IsEmpty) return;
+        var snapshot = _clientIds.ToArray();
         _clientIds.Clear();
         foreach (var (svc, cid) in snapshot)
         {
             try
             {
-                await ReleaseClientIdRawAsync(svc, cid);
+                await ReleaseClientIdRawAsync(svc, cid).ConfigureAwait(false);
                 _log.Debug($"[QMI-CTL] 已释放 ClientID: Svc=0x{svc:X2} CID=0x{cid:X2}");
             }
             catch { }
@@ -230,7 +231,7 @@ public class QmiClient
 
     private async Task<byte?> EnsureClientIdAsync(byte serviceType)
     {
-        await ReclaimOrphanedClientIdsAsync();
+        await ReclaimOrphanedClientIdsAsync().ConfigureAwait(false);
 
         if (_clientIds.TryGetValue(serviceType, out byte existing))
             return existing;
@@ -239,7 +240,7 @@ public class QmiClient
         byte tx = ++_ctlTxId;
         if (tx == 0) tx = ++_ctlTxId;
         byte[] req = { 0x01, 0x0F, 0x00, 0x00, SVC_CTL, 0x00, 0x00, tx, 0x22, 0x00, 0x04, 0x00, 0x01, 0x01, 0x00, serviceType };
-        var resp = await _wwan.SendRawQmiPacketAsync(req);
+        var resp = await _wwan.SendRawQmiPacketAsync(req).ConfigureAwait(false);
         if (resp == null || resp.Length < 12)
         {
             _log.Debug($"[QMI-CTL] GET_CLIENT_ID Svc=0x{serviceType:X2} => NULL (无响应)");
@@ -271,7 +272,7 @@ public class QmiClient
 
     private async Task<byte[]?> SendServiceRequestAsync(byte serviceType, ushort msgId, byte[]? tlvPayload = null, int timeoutMs = 6000)
     {
-        byte? cid = await EnsureClientIdAsync(serviceType);
+        byte? cid = await EnsureClientIdAsync(serviceType).ConfigureAwait(false);
         if (cid == null) return null;
 
         ushort tx = ++_svcTxId;
@@ -293,7 +294,7 @@ public class QmiClient
         if (tlvPayload != null && payloadLen > 0)
             Buffer.BlockCopy(tlvPayload, 0, pkt, 13, payloadLen);
 
-        var resp = await _wwan.SendRawQmiPacketAsync(pkt, timeoutMs);
+        var resp = await _wwan.SendRawQmiPacketAsync(pkt, timeoutMs).ConfigureAwait(false);
         if (_log.DebugEnabled)
         {
             if (resp == null)
@@ -309,35 +310,35 @@ public class QmiClient
 
     public async Task<QmiRfSnapshot?> QueryFullSnapshotAsync()
     {
-        await _gate.WaitAsync();
+        await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             var snap = new QmiRfSnapshot();
             var diag = new StringBuilder();
 
             // 1. QMI_NAS_GET_SIGNAL_INFO (0x004F)
-            var sigResp = await SendServiceRequestAsync(SVC_NAS, 0x004F);
+            var sigResp = await SendServiceRequestAsync(SVC_NAS, 0x004F).ConfigureAwait(false);
             if (sigResp != null && sigResp.Length >= 13)
             {
                 ParseNasSignalInfo(sigResp, snap, diag);
             }
 
             // 2. QMI_NAS_GET_RF_BAND_INFO (0x0031)
-            var bandResp = await SendServiceRequestAsync(SVC_NAS, 0x0031);
+            var bandResp = await SendServiceRequestAsync(SVC_NAS, 0x0031).ConfigureAwait(false);
             if (bandResp != null && bandResp.Length >= 13)
             {
                 ParseNasRfBandInfo(bandResp, snap, diag);
             }
 
             // 3. QMI_NAS_GET_CELL_LOCATION_INFO (0x0043)
-            var cellResp = await SendServiceRequestAsync(SVC_NAS, 0x0043);
+            var cellResp = await SendServiceRequestAsync(SVC_NAS, 0x0043).ConfigureAwait(false);
             if (cellResp != null && cellResp.Length >= 13)
             {
                 ParseNasCellLocation(cellResp, snap);
             }
 
             // 4. QMI_WDS_GET_CURRENT_CHANNEL_RATE (0x0023)
-            var rateResp = await SendServiceRequestAsync(SVC_WDS, 0x0023);
+            var rateResp = await SendServiceRequestAsync(SVC_WDS, 0x0023).ConfigureAwait(false);
             if (rateResp != null && rateResp.Length >= 13)
             {
                 ParseWdsChannelRate(rateResp, snap);
@@ -345,7 +346,7 @@ public class QmiClient
 
             // 5. QMI_WDS_GET_RUNTIME_SETTINGS (0x002D), TLV 0x10 = Requested Settings Mask (0x0000FFFF)
             byte[] wdsMask = { 0x10, 0x04, 0x00, 0xFF, 0xFF, 0x00, 0x00 };
-            var rtResp = await SendServiceRequestAsync(SVC_WDS, 0x002D, wdsMask);
+            var rtResp = await SendServiceRequestAsync(SVC_WDS, 0x002D, wdsMask).ConfigureAwait(false);
             if (rtResp != null && rtResp.Length >= 13)
             {
                 ParseWdsRuntimeSettings(rtResp, snap);
@@ -375,7 +376,7 @@ public class QmiClient
         IReadOnlyCollection<int>? nrBands,
         bool resetAllBands = false)
     {
-        await _gate.WaitAsync();
+        await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             using var ms = new MemoryStream();
@@ -399,7 +400,7 @@ public class QmiClient
             if (resetAllBands)
             {
                 // 优先读取基带实际硬件支持的 LTE / NR5G 频段能力，避免全 0xFF 触发基带 0x0003 (INTERNAL) 拒绝
-                var (hwLteMask, hwNrBands) = await QueryHardwareBandCapabilitiesInternalAsync();
+                var (hwLteMask, hwNrBands) = await QueryHardwareBandCapabilitiesInternalAsync().ConfigureAwait(false);
                 ulong lteResetMask = hwLteMask != 0 ? hwLteMask : 0x000001E0BBFFFFFFUL;
                 var nrResetBands = hwNrBands.Count > 0
                     ? hwNrBands
@@ -429,7 +430,7 @@ public class QmiClient
             }
 
             // QMI_NAS_SET_SYSTEM_SELECTION_PREFERENCE (0x0033)，切频时基带响应较慢，给 10 秒超时
-            var resp = await SendServiceRequestAsync(SVC_NAS, 0x0033, ms.ToArray(), timeoutMs: 10000);
+            var resp = await SendServiceRequestAsync(SVC_NAS, 0x0033, ms.ToArray(), timeoutMs: 10000).ConfigureAwait(false);
 
             bool nrRejected = false;
             if (resp != null && resp.Length >= 13 && (resetAllBands || (nrBands != null && nrBands.Count > 0)))
@@ -459,7 +460,7 @@ public class QmiClient
                         if (b >= 1 && b <= 64) lteMask |= 1UL << (b - 1);
                     if (lteMask != 0) WriteTlvU64(fallbackMs, 0x15, lteMask);
                 }
-                resp = await SendServiceRequestAsync(SVC_NAS, 0x0033, fallbackMs.ToArray(), timeoutMs: 10000);
+                resp = await SendServiceRequestAsync(SVC_NAS, 0x0033, fallbackMs.ToArray(), timeoutMs: 10000).ConfigureAwait(false);
                 if (resp != null && resp.Length >= 13)
                 {
                     foreach (var (t, v) in ParseTlvs(resp, 13))
@@ -509,7 +510,7 @@ public class QmiClient
         try
         {
             // QMI_DMS_GET_BAND_CAPABILITIES (0x0045)
-            var resp = await SendServiceRequestAsync(SVC_DMS, 0x0045, timeoutMs: 3000);
+            var resp = await SendServiceRequestAsync(SVC_DMS, 0x0045, timeoutMs: 3000).ConfigureAwait(false);
             if (resp != null && resp.Length >= 13)
             {
                 foreach (var (t, v) in ParseTlvs(resp, 13))
@@ -833,19 +834,19 @@ public class QmiClient
 
     public async Task<(bool Ok, string Message)> StartGnssAsync()
     {
-        await _gate.WaitAsync();
+        await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             // 0. QMI_LOC_SET_OPERATION_MODE (0x004A): TLV 0x01 = 1 (eQMI_LOC_OPER_MODE_DEFAULT: 启用 GNSS + A-GPS 加速)
             // 注意：之前误写为 5 (CELL_ID 仅基站模式)，导致不启动卫星搜索！
             byte[] opModeTlv = { 0x01, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00 };
-            await SendServiceRequestAsync(SVC_LOC, 0x004A, opModeTlv);
+            await SendServiceRequestAsync(SVC_LOC, 0x004A, opModeTlv).ConfigureAwait(false);
 
             // 1. QMI_LOC_REG_EVENTS (0x0021): TLV 0x01 Event Mask (uint64) = 0x03 (bit0=PositionReport | bit1=GnssSatelliteInfo)
             using (var ms = new MemoryStream())
             {
                 WriteTlvU64(ms, 0x01, 0x0000000000000003UL);
-                await SendServiceRequestAsync(SVC_LOC, 0x0021, ms.ToArray());
+                await SendServiceRequestAsync(SVC_LOC, 0x0021, ms.ToArray()).ConfigureAwait(false);
             }
 
             // 2. QMI_LOC_START (0x0022):
@@ -858,7 +859,7 @@ public class QmiClient
             startMs.Write(new byte[] { 0x11, 0x04, 0x00, 0x03, 0x00, 0x00, 0x00 }); // High Accuracy
             startMs.Write(new byte[] { 0x12, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00 }); // Intermediate Report ON
             startMs.Write(new byte[] { 0x13, 0x04, 0x00, 0xE8, 0x03, 0x00, 0x00 }); // 1000ms
-            var resp = await SendServiceRequestAsync(SVC_LOC, 0x0022, startMs.ToArray());
+            var resp = await SendServiceRequestAsync(SVC_LOC, 0x0022, startMs.ToArray()).ConfigureAwait(false);
             if (resp == null || resp.Length < 13)
                 return (false, "启动 GNSS 失败（未收到 QMI LOC 响应）。");
 
@@ -880,17 +881,17 @@ public class QmiClient
     public async Task StopGnssAsync()
     {
         _gnssActive = false; // 立即屏蔽后续系统广播，防止关闭后 UI 继续刷新
-        await _gate.WaitAsync();
+        await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             byte[] stopTlv = { 0x01, 0x01, 0x00, 0x01 }; // QMI_LOC_STOP (SessionId = 1)
-            await SendServiceRequestAsync(SVC_LOC, 0x0023, stopTlv);
+            await SendServiceRequestAsync(SVC_LOC, 0x0023, stopTlv).ConfigureAwait(false);
 
             // 彻底退订 QMI_LOC 事件广播 (Event Mask = 0)
             using (var ms = new MemoryStream())
             {
                 WriteTlvU64(ms, 0x01, 0UL);
-                await SendServiceRequestAsync(SVC_LOC, 0x0021, ms.ToArray());
+                await SendServiceRequestAsync(SVC_LOC, 0x0021, ms.ToArray()).ConfigureAwait(false);
             }
 
             _latestGnss.SessionStatus = "已停止定位";
@@ -1111,11 +1112,11 @@ public class QmiClient
     public async Task<QmiHardwareHealth> QueryHardwareHealthAsync()
     {
         var health = new QmiHardwareHealth();
-        await _gate.WaitAsync();
+        await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             // 1. QMI_SAR_RF_GET_STATE (0x0002)
-            var sarResp = await SendServiceRequestAsync(SVC_SAR, 0x0002);
+            var sarResp = await SendServiceRequestAsync(SVC_SAR, 0x0002).ConfigureAwait(false);
             if (sarResp != null && sarResp.Length >= 13)
             {
                 foreach (var (t, v) in ParseTlvs(sarResp, 13))
@@ -1134,7 +1135,7 @@ public class QmiClient
             foreach (byte rat in new byte[] { 0x0C, 0x08 })
             {
                 byte[] ratTlv = { 0x01, 0x01, 0x00, rat };
-                var txResp = await SendServiceRequestAsync(SVC_NAS, 0x005A, ratTlv);
+                var txResp = await SendServiceRequestAsync(SVC_NAS, 0x005A, ratTlv).ConfigureAwait(false);
                 if (txResp != null && txResp.Length >= 13)
                 {
                     foreach (var (t, v) in ParseTlvs(txResp, 13))
@@ -1155,7 +1156,7 @@ public class QmiClient
             }
 
             // 3. QMI_TS 芯片温度传感器 (0x0020 枚举 + 0x0021 读取前 3 个)
-            var tsListResp = await SendServiceRequestAsync(SVC_TS, 0x0020);
+            var tsListResp = await SendServiceRequestAsync(SVC_TS, 0x0020).ConfigureAwait(false);
             if (tsListResp != null && tsListResp.Length >= 13)
             {
                 var sensorNames = new List<string>();
@@ -1185,7 +1186,7 @@ public class QmiClient
                     reqTlv[3] = (byte)nameBytes.Length;
                     Buffer.BlockCopy(nameBytes, 0, reqTlv, 4, nameBytes.Length);
 
-                    var rep = await SendServiceRequestAsync(SVC_TS, 0x0021, reqTlv);
+                    var rep = await SendServiceRequestAsync(SVC_TS, 0x0021, reqTlv).ConfigureAwait(false);
                     if (rep != null && rep.Length >= 13)
                     {
                         foreach (var (rt, rv) in ParseTlvs(rep, 13))
@@ -1204,7 +1205,7 @@ public class QmiClient
             }
 
             // 4. QMI_UIM_GET_SLOTS_STATUS (0x0047)
-            var slotResp = await SendServiceRequestAsync(SVC_UIM, 0x0047);
+            var slotResp = await SendServiceRequestAsync(SVC_UIM, 0x0047).ConfigureAwait(false);
             if (slotResp != null && slotResp.Length >= 13)
             {
                 foreach (var (t, v) in ParseTlvs(slotResp, 13))
@@ -1244,7 +1245,7 @@ public class QmiClient
             }
 
             // 5. QMI_UIM_GET_CARD_STATUS (0x002F) 简明 PIN 状态
-            var cardResp = await SendServiceRequestAsync(SVC_UIM, 0x002F);
+            var cardResp = await SendServiceRequestAsync(SVC_UIM, 0x002F).ConfigureAwait(false);
             if (cardResp != null && cardResp.Length >= 13)
                 health.PinStatus = "SIM/eSIM 卡状态正常 (UIM 已响应)";
         }
@@ -1261,13 +1262,13 @@ public class QmiClient
 
     public async Task<(bool Ok, string Message)> SwitchSimSlotAsync(int physicalSlotNumber)
     {
-        await _gate.WaitAsync();
+        await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             // QMI_UIM_SWITCH_SLOT (0x0048): TLV 0x01 LogicalSlot(1B)=1, TLV 0x02 PhysicalSlot(4B)=slot
             // 切槽涉及 UICC 断电重枚举，给予 10 秒超时
             byte[] tlv = { 0x01, 0x01, 0x00, 0x01, 0x02, 0x04, 0x00, (byte)physicalSlotNumber, 0x00, 0x00, 0x00 };
-            var resp = await SendServiceRequestAsync(SVC_UIM, 0x0048, tlv, timeoutMs: 10000);
+            var resp = await SendServiceRequestAsync(SVC_UIM, 0x0048, tlv, timeoutMs: 10000).ConfigureAwait(false);
             if (resp == null || resp.Length < 13)
                 return (false, "未收到 UIM 卡槽切换响应（超时 10s）。若目标卡槽未启用 eSIM 或戴尔固件由 Windows 管理卡槽，请在 Windows「设置 → 网络和 Internet → 手机网络」中切换 SIM/eSIM。");
 
@@ -1309,7 +1310,7 @@ public class QmiClient
     public async Task<string> ProbeFccLockAndWhitelistAsync()
     {
         var sb = new StringBuilder();
-        await _gate.WaitAsync();
+        await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             // 1. QMI_DMS_GET_OPERATING_MODE (0x002D)
@@ -1318,7 +1319,7 @@ public class QmiClient
             bool hwRestricted = false;
             ushort offlineReason = 0;
 
-            var opResp = await SendServiceRequestAsync(SVC_DMS, 0x002D);
+            var opResp = await SendServiceRequestAsync(SVC_DMS, 0x002D).ConfigureAwait(false);
             if (opResp != null && opResp.Length >= 13)
             {
                 foreach (var (t, v) in ParseTlvs(opResp, 13))
@@ -1348,7 +1349,7 @@ public class QmiClient
 
             // 2. QMI_DMS_GET_DEVICE_HARDWARE_REV (0x002C)
             string hwRev = "-";
-            var hwResp = await SendServiceRequestAsync(SVC_DMS, 0x002C);
+            var hwResp = await SendServiceRequestAsync(SVC_DMS, 0x002C).ConfigureAwait(false);
             if (hwResp != null && hwResp.Length >= 13)
             {
                 foreach (var (t, v) in ParseTlvs(hwResp, 13))
@@ -1423,7 +1424,7 @@ public class QmiClient
     public async Task<string> ProbeCarrierSimLockAsync()
     {
         var sb = new StringBuilder();
-        await _gate.WaitAsync();
+        await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             bool anyLocked = false;
@@ -1431,7 +1432,7 @@ public class QmiClient
             int parsedApps = 0;
 
             // QMI_UIM_GET_CARD_STATUS (0x002F)
-            var resp = await SendServiceRequestAsync(SVC_UIM, 0x002F);
+            var resp = await SendServiceRequestAsync(SVC_UIM, 0x002F).ConfigureAwait(false);
             if (resp != null && resp.Length >= 13)
             {
                 foreach (var (t, v) in ParseTlvs(resp, 13))
@@ -1570,15 +1571,15 @@ public class QmiClient
 
     public async Task<string> ProbeVoiceCapabilityAsync()
     {
-        await _gate.WaitAsync();
+        await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            byte? cid = await EnsureClientIdAsync(SVC_VOICE);
+            byte? cid = await EnsureClientIdAsync(SVC_VOICE).ConfigureAwait(false);
             if (cid == null)
                 return "结果: 基带未开放 QMI VOICE (0x09) 服务（戴尔 OEM 固件已禁用蜂窝语音协议栈，不支持打电话或来电监听）。";
 
             // QMI_VOICE_GET_ALL_CALL_INFO (0x002E)
-            var resp = await SendServiceRequestAsync(SVC_VOICE, 0x002E);
+            var resp = await SendServiceRequestAsync(SVC_VOICE, 0x002E).ConfigureAwait(false);
             if (resp == null || resp.Length < 13)
                 return $"结果: 已分配 VOICE ClientID={cid}，但查询通话状态无响应。";
 
@@ -1601,7 +1602,7 @@ public class QmiClient
         if (string.IsNullOrEmpty(num))
             return (false, "请输入有效的电话号码。");
 
-        await _gate.WaitAsync();
+        await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             byte[] numBytes = Encoding.ASCII.GetBytes(num);
@@ -1625,7 +1626,7 @@ public class QmiClient
 
             foreach (var ct in attempts)
             {
-                var resp = await SendServiceRequestAsync(SVC_VOICE, 0x0020, BuildDialTlv(ct));
+                var resp = await SendServiceRequestAsync(SVC_VOICE, 0x0020, BuildDialTlv(ct)).ConfigureAwait(false);
                 if (resp == null || resp.Length < 13)
                     return (false, "拨号无响应（基带可能超时或未响应 QMI_VOICE_DIAL_CALL）。");
 
@@ -1679,12 +1680,12 @@ public class QmiClient
 
     public async Task<(bool Ok, string Message)> AnswerVoiceCallAsync(byte? callId = null)
     {
-        await _gate.WaitAsync();
+        await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             byte id = callId ?? LastCallId;
             byte[] tlv = { 0x01, 0x01, 0x00, id }; // QMI_VOICE_ANSWER_CALL (0x0022)
-            var resp = await SendServiceRequestAsync(SVC_VOICE, 0x0022, tlv);
+            var resp = await SendServiceRequestAsync(SVC_VOICE, 0x0022, tlv).ConfigureAwait(false);
             if (resp == null || resp.Length < 13) return (false, "接听无响应。");
 
             foreach (var (t, v) in ParseTlvs(resp, 13))
@@ -1712,12 +1713,12 @@ public class QmiClient
 
     public async Task<(bool Ok, string Message)> EndVoiceCallAsync(byte? callId = null)
     {
-        await _gate.WaitAsync();
+        await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             byte id = callId ?? LastCallId;
             byte[] tlv = { 0x01, 0x01, 0x00, id }; // QMI_VOICE_END_CALL (0x0021)
-            var resp = await SendServiceRequestAsync(SVC_VOICE, 0x0021, tlv);
+            var resp = await SendServiceRequestAsync(SVC_VOICE, 0x0021, tlv).ConfigureAwait(false);
             if (resp == null || resp.Length < 13) return (false, "挂断无响应。");
 
             foreach (var (t, v) in ParseTlvs(resp, 13))
@@ -1745,10 +1746,10 @@ public class QmiClient
 
     public async Task<string> QueryVoiceCallStateAsync()
     {
-        await _gate.WaitAsync();
+        await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            var resp = await SendServiceRequestAsync(SVC_VOICE, 0x002E);
+            var resp = await SendServiceRequestAsync(SVC_VOICE, 0x002E).ConfigureAwait(false);
             if (resp == null || resp.Length < 13) return "查询通话状态无响应。";
 
             var lines = new List<string>();

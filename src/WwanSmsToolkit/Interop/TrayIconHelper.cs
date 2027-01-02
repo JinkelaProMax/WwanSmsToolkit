@@ -92,6 +92,8 @@ public sealed class TrayIconHelper : IDisposable
     private HwndSource? _hwndSource;
     private NOTIFYICONDATA _nid;
     private bool _created;
+    private string _lastTooltip = string.Empty;
+    private IntPtr _ownedHIcon = IntPtr.Zero;
 
     public event Action? OpenRequested;
     public event Action? NewSmsRequested;
@@ -118,10 +120,17 @@ public sealed class TrayIconHelper : IDisposable
             if (!string.IsNullOrEmpty(exePath))
             {
                 IntPtr extracted = ExtractAssociatedIcon(IntPtr.Zero, exePath, out _);
-                if (extracted != IntPtr.Zero) hIcon = extracted;
+                if (extracted != IntPtr.Zero)
+                {
+                    hIcon = extracted;
+                    _ownedHIcon = extracted;
+                }
             }
         }
         catch { }
+
+        string trimmedTip = tooltip.Length > 120 ? tooltip[..120] : tooltip;
+        _lastTooltip = trimmedTip;
 
         _nid = new NOTIFYICONDATA
         {
@@ -131,7 +140,7 @@ public sealed class TrayIconHelper : IDisposable
             uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP,
             uCallbackMessage = WM_TRAYICON,
             hIcon = hIcon,
-            szTip = tooltip.Length > 120 ? tooltip[..120] : tooltip,
+            szTip = trimmedTip,
             szInfo = string.Empty,
             szInfoTitle = string.Empty
         };
@@ -170,8 +179,6 @@ public sealed class TrayIconHelper : IDisposable
         public IntPtr hbmColor;
     }
 
-    private IntPtr _customHIcon = IntPtr.Zero;
-
     public void UpdateIconFromFile(string? imagePath)
     {
         if (!_created) return;
@@ -207,15 +214,13 @@ public sealed class TrayIconHelper : IDisposable
 
         if (newIcon != IntPtr.Zero)
         {
-            if (_customHIcon != IntPtr.Zero)
-            {
-                DestroyIcon(_customHIcon);
-                _customHIcon = IntPtr.Zero;
-            }
-            _customHIcon = newIcon;
+            IntPtr oldOwned = _ownedHIcon;
+            _ownedHIcon = newIcon;
             _nid.uFlags = NIF_ICON;
             _nid.hIcon = newIcon;
             Shell_NotifyIcon(NIM_MODIFY, ref _nid);
+            if (oldOwned != IntPtr.Zero && oldOwned != newIcon)
+                DestroyIcon(oldOwned);
         }
     }
 
@@ -257,8 +262,12 @@ public sealed class TrayIconHelper : IDisposable
     public void UpdateTooltip(string tooltip)
     {
         if (!_created) return;
+        string trimmed = tooltip.Length > 120 ? tooltip[..120] : tooltip;
+        if (string.Equals(trimmed, _lastTooltip, StringComparison.Ordinal))
+            return;
+        _lastTooltip = trimmed;
         _nid.uFlags = NIF_TIP;
-        _nid.szTip = tooltip.Length > 120 ? tooltip[..120] : tooltip;
+        _nid.szTip = trimmed;
         Shell_NotifyIcon(NIM_MODIFY, ref _nid);
     }
 
@@ -325,6 +334,11 @@ public sealed class TrayIconHelper : IDisposable
         {
             Shell_NotifyIcon(NIM_DELETE, ref _nid);
             _created = false;
+        }
+        if (_ownedHIcon != IntPtr.Zero)
+        {
+            DestroyIcon(_ownedHIcon);
+            _ownedHIcon = IntPtr.Zero;
         }
         _hwndSource?.RemoveHook(WndProc);
         _hwndSource = null;

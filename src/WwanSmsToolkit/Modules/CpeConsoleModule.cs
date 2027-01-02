@@ -29,6 +29,7 @@ public class CpeConsoleModule : IWwanFeatureModule
     public string IconGlyph => "\uE958"; // Cellular / Antenna
     public int Order => 10;
     public string Version => "1.0.0";
+    public bool IsAutoRefreshActive => _view != null && _view.IsAutoRefreshActivelyPolling;
 
     public void Initialize(IWwanHostContext hostContext)
     {
@@ -96,7 +97,7 @@ public class CpeConsoleModule : IWwanFeatureModule
     private async void OnNewSmsReceived(SmsMessageItem sms)
     {
         var s = _host.Settings;
-        if (!s.EnableSmsForwarding || string.IsNullOrWhiteSpace(s.SmsForwardWebhookUrl))
+        if (!s.IsModuleEnabled(Id) || !s.EnableSmsForwarding || string.IsNullOrWhiteSpace(s.SmsForwardWebhookUrl))
             return;
 
         if (!string.IsNullOrWhiteSpace(s.SmsForwardKeywordFilter))
@@ -125,8 +126,8 @@ public class CpeConsoleModule : IWwanFeatureModule
                 text = new { content = text },
                 content = new { text = text }
             };
-            var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
-            var resp = await Http.PostAsync(webhookUrl, content);
+            using var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+            using var resp = await Http.PostAsync(webhookUrl, content).ConfigureAwait(false);
             if (resp.IsSuccessStatusCode)
             {
                 _host.LogService.Info($"[短信转发] 转发成功 ({(int)resp.StatusCode}) -> {sender}");

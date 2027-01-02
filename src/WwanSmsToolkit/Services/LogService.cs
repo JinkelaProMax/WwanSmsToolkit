@@ -4,10 +4,16 @@ namespace WwanSmsToolkit.Services;
 
 public class LogService
 {
+    public const int MaxBufferedLines = 1500;
+    public const int MaxBufferedChars = 220_000;
+
     private readonly object _lock = new();
-    private readonly StringBuilder _buffer = new();
+    private readonly Queue<string> _lines = new(MaxBufferedLines);
+    private int _totalChars;
+    private long _version;
 
     public bool DebugEnabled { get; set; }
+    public long Version { get { lock (_lock) return _version; } }
     public event Action<string>? LogAdded;
 
     public void Info(string message) => Write("INFO", message);
@@ -21,22 +27,40 @@ public class LogService
     private void Write(string level, string message)
     {
         string line = $"[{DateTime.Now:HH:mm:ss.fff}] [{level}] {message}";
+        int lineCost = line.Length + Environment.NewLine.Length;
         lock (_lock)
         {
-            _buffer.AppendLine(line);
-            if (_buffer.Length > 200_000)
-                _buffer.Remove(0, 50_000);
+            _lines.Enqueue(line);
+            _totalChars += lineCost;
+            while (_lines.Count > MaxBufferedLines || (_totalChars > MaxBufferedChars && _lines.Count > 1))
+            {
+                string removed = _lines.Dequeue();
+                _totalChars -= removed.Length + Environment.NewLine.Length;
+            }
+            _version++;
         }
         LogAdded?.Invoke(line);
     }
 
     public string GetFullLog()
     {
-        lock (_lock) return _buffer.ToString();
+        lock (_lock)
+        {
+            if (_lines.Count == 0) return string.Empty;
+            var sb = new StringBuilder(Math.Max(256, _totalChars));
+            foreach (var line in _lines)
+                sb.AppendLine(line);
+            return sb.ToString();
+        }
     }
 
     public void Clear()
     {
-        lock (_lock) _buffer.Clear();
+        lock (_lock)
+        {
+            _lines.Clear();
+            _totalChars = 0;
+            _version++;
+        }
     }
 }

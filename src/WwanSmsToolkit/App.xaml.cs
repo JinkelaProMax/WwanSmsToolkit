@@ -140,17 +140,35 @@ public partial class App : Application, IWwanHostContext
     }
 
     private DateTime _lastWakeReconnect = DateTime.MinValue;
+    private volatile bool _isSessionLocked;
+    private volatile bool _isSuspended;
+
+    public bool IsSystemPaused => _isSessionLocked || _isSuspended;
 
     private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
     {
-        if (e.Mode == PowerModes.Resume)
+        if (e.Mode == PowerModes.Suspend)
+        {
+            _isSuspended = true;
+        }
+        else if (e.Mode == PowerModes.Resume)
+        {
+            _isSuspended = false;
             _ = ReconnectAfterWakeAsync("休眠/睡眠唤醒");
+        }
     }
 
     private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
     {
-        if (e.Reason == SessionSwitchReason.SessionUnlock)
+        if (e.Reason == SessionSwitchReason.SessionLock)
+        {
+            _isSessionLocked = true;
+        }
+        else if (e.Reason == SessionSwitchReason.SessionUnlock)
+        {
+            _isSessionLocked = false;
             _ = ReconnectAfterWakeAsync("锁屏解锁");
+        }
     }
 
     private async Task ReconnectAfterWakeAsync(string reason)
